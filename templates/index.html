@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SITREP // PERSIAN GULF SITUATION ROOM</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#070c12;--bg2:#0b1118;--border:#00ff8820;
+  --green:#00ff88;--red:#ff3a3a;--yellow:#ffcc00;
+  --blue:#4a9eff;--orange:#ff8c42;--dim:#3a6655;
+  --text:#c8ffe8;--dim-text:#4a7a66;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);font-family:'Courier New',monospace}
+
+/* ── TOP BAR ── */
+#topbar{
+  position:fixed;top:0;left:0;right:0;height:44px;
+  background:rgba(7,12,18,0.97);border-bottom:1px solid var(--border);
+  z-index:2000;display:flex;align-items:center;gap:12px;padding:0 14px;
+}
+#logo{font-size:13px;font-weight:bold;color:var(--red);letter-spacing:3px;white-space:nowrap}
+.pill{
+  padding:2px 9px;border-radius:1px;font-size:10px;letter-spacing:1.5px;
+  border:1px solid;cursor:default;white-space:nowrap;
+}
+.p-red   {border-color:var(--red);   color:var(--red);   background:rgba(255,58,58,0.08)}
+.p-green {border-color:var(--green); color:var(--green); background:rgba(0,255,136,0.06)}
+.p-yellow{border-color:var(--yellow);color:var(--yellow);background:rgba(255,204,0,0.06)}
+.p-blue  {border-color:var(--blue);  color:var(--blue);  background:rgba(74,158,255,0.06)}
+.p-orange{border-color:var(--orange);color:var(--orange);background:rgba(255,140,66,0.06)}
+#utc-clock{margin-left:auto;font-size:13px;color:#99ffcc;letter-spacing:2px;white-space:nowrap}
+
+/* ── LAYOUT ── */
+#main{position:fixed;top:44px;bottom:28px;left:0;right:340px}
+#map{width:100%;height:100%}
+
+/* ── SIDEBAR ── */
+#sidebar{
+  position:fixed;top:44px;bottom:28px;right:0;width:340px;
+  background:rgba(7,12,18,0.98);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+#tabs{display:flex;border-bottom:1px solid var(--border)}
+.tab{
+  flex:1;padding:7px 2px;text-align:center;font-size:10px;letter-spacing:1px;
+  cursor:pointer;color:var(--dim-text);transition:all 0.15s;user-select:none;
+}
+.tab:hover{color:var(--green);background:rgba(0,255,136,0.03)}
+.tab.on{color:var(--green);border-bottom:2px solid var(--green)}
+.tab.pizza-tab{color:#ff8c42}
+.tab.pizza-tab.on{color:#ff6600;border-bottom-color:#ff6600}
+.tab.pizza-tab:hover{color:#ff6600;background:rgba(255,102,0,0.04)}
+.tab.probe-tab{color:#44cc77}
+.tab.probe-tab.on{color:#44dd88;border-bottom-color:#44dd88}
+.tab.probe-tab:hover{color:#44dd88;background:rgba(68,221,136,0.04)}
+.probe-card{background:#0d1a10;border:1px solid #2a4a2a;border-radius:3px;padding:10px;margin-bottom:8px}
+.probe-card .probe-coords{color:#44dd88;font-size:10px;margin-bottom:6px}
+.probe-card .probe-text{color:#c8d8c8;font-size:11px;line-height:1.5;white-space:pre-wrap}
+.probe-card .probe-time{color:#445544;font-size:9px;margin-top:6px}
+#map.probe-active{cursor:crosshair !important}
+.tabpane{display:none;flex:1;overflow-y:auto;flex-direction:column}
+.tabpane.on{display:flex}
+
+/* ── FEED ITEMS ── */
+.fi{
+  padding:8px 11px;border-bottom:1px solid rgba(0,255,136,0.05);
+  cursor:pointer;transition:background 0.1s;
+}
+.fi:hover{background:rgba(0,255,136,0.04)}
+.fi-src{font-size:9px;letter-spacing:2px;text-transform:uppercase;margin-bottom:2px}
+.fi-src.high  {color:var(--red)}
+.fi-src.medium{color:var(--orange)}
+.fi-src.low   {color:var(--blue)}
+.fi-title{font-size:11px;line-height:1.4;color:#bbddcc}
+.fi-title.hot{color:#ffffaa}
+.fi-title.warm{color:#ddeedd}
+.fi-time{font-size:9px;color:var(--dim-text);margin-top:3px}
+
+/* ── AC / VESSEL ROWS ── */
+.row{
+  display:flex;align-items:center;gap:6px;
+  padding:5px 10px;border-bottom:1px solid rgba(0,255,136,0.04);
+  font-size:11px;cursor:pointer;
+}
+.row:hover{background:rgba(0,255,136,0.03)}
+.row-cs{color:#00ffcc;font-weight:bold;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-type{color:var(--dim-text);font-size:9px;width:42px;text-align:right}
+.row-alt{color:var(--text);font-size:10px;width:36px;text-align:right}
+.row-mil{color:var(--orange);font-size:9px;letter-spacing:1px}
+.row-emrg{color:var(--red);font-size:9px}
+.row-nav{color:var(--red);font-size:9px;letter-spacing:1px}
+.row-name{color:var(--blue);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── LOG ROWS ── */
+.log-row{padding:4px 10px;border-bottom:1px solid rgba(0,255,136,0.03);font-size:10px;line-height:1.4}
+.log-ts{color:var(--dim-text);margin-right:8px}
+.log-info {color:#88ccaa}
+.log-warn {color:var(--yellow)}
+.log-alert{color:var(--red);font-weight:bold}
+.log-intel{color:#aaffff}
+
+/* ── BOTTOM TICKER ── */
+#ticker{
+  position:fixed;bottom:0;left:0;right:0;height:28px;
+  background:rgba(7,12,18,0.98);border-top:1px solid rgba(255,58,58,0.2);
+  display:flex;align-items:center;overflow:hidden;z-index:2000;
+}
+#ticker-lbl{
+  padding:0 10px;font-size:9px;color:var(--red);letter-spacing:2px;
+  border-right:1px solid rgba(255,58,58,0.3);height:100%;
+  display:flex;align-items:center;white-space:nowrap;
+}
+#ticker-wrap{flex:1;overflow:hidden}
+#ticker-txt{
+  display:inline-block;white-space:nowrap;font-size:10px;color:var(--text);
+  animation:scroll-left 60s linear infinite;
+}
+@keyframes scroll-left{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:1}}
+@keyframes pulse{0%,100%{box-shadow:none}50%{box-shadow:none}}
+
+/* ── MAP OVERLAYS ── */
+#map-controls{
+  position:absolute;top:8px;left:8px;z-index:500;
+  display:flex;flex-direction:column;gap:3px;
+}
+.mctrl{
+  padding:4px 9px;font-size:10px;letter-spacing:1px;cursor:pointer;
+  border:1px solid;background:rgba(7,12,18,0.88);transition:opacity 0.2s;
+  user-select:none;
+}
+.mctrl-ac{border-color:var(--yellow);color:var(--yellow)}
+.mctrl-vs{border-color:var(--blue);  color:var(--blue)}
+.mctrl-bs{border-color:var(--green); color:var(--green)}
+.mctrl-mk{border-color:var(--orange);color:var(--orange)}
+.mctrl.off{opacity:0.28}
+
+#map-stats{
+  position:absolute;bottom:8px;left:8px;z-index:500;
+  display:flex;gap:6px;
+}
+.mstat{
+  background:rgba(7,12,18,0.88);border:1px solid rgba(0,255,136,0.18);
+  padding:4px 10px;font-size:10px;
+}
+.mstat-val{font-size:20px;font-weight:bold;display:block;line-height:1}
+.mstat-lbl{font-size:8px;letter-spacing:2px;color:var(--dim-text);margin-top:2px;display:block}
+
+/* ── ALERT BANNER ── */
+#alert{
+  display:none;position:fixed;top:44px;left:0;right:340px;
+  background:rgba(255,0,0,0.15);border-bottom:2px solid var(--red);
+  padding:5px 14px;font-size:12px;color:#ff8888;z-index:1800;
+  letter-spacing:2px;
+}
+
+/* ── ADD MARKER MODAL ── */
+#marker-modal{
+  display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  background:var(--bg2);border:1px solid var(--green);padding:20px;z-index:3000;
+  min-width:280px;
+}
+#marker-modal h3{color:var(--green);font-size:12px;letter-spacing:3px;margin-bottom:14px}
+#marker-modal input,#marker-modal select{
+  width:100%;background:var(--bg);border:1px solid var(--border);
+  color:var(--text);padding:6px 8px;font-family:inherit;font-size:11px;
+  margin-bottom:8px;outline:none;
+}
+#marker-modal input:focus{border-color:var(--green)}
+.modal-row{display:flex;gap:8px}
+.modal-row input{flex:1}
+.btn{
+  padding:6px 14px;font-family:inherit;font-size:11px;letter-spacing:1px;
+  cursor:pointer;border:1px solid;background:transparent;
+}
+.btn-green{border-color:var(--green);color:var(--green)}
+.btn-green:hover{background:rgba(0,255,136,0.1)}
+.btn-dim{border-color:var(--dim-text);color:var(--dim-text)}
+.btn-dim:hover{background:rgba(255,255,255,0.05)}
+.modal-btns{display:flex;gap:8px;margin-top:6px}
+
+/* ── PIZZA INDEX ── */
+.pizza-header{
+  padding:10px 12px 6px;border-bottom:1px solid rgba(255,102,0,0.2);
+}
+.pizza-title{font-size:11px;letter-spacing:3px;color:#ff6600;margin-bottom:4px}
+.pizza-overall{font-size:22px;font-weight:bold;letter-spacing:2px}
+.pizza-overall.normal  {color:#00ff88}
+.pizza-overall.active  {color:#ffcc00}
+.pizza-overall.elevated{color:#ff8c42}
+.pizza-overall.critical{color:#ff3a3a}
+.pizza-score{font-size:10px;color:var(--dim-text);margin-top:2px}
+.pizza-triggers{font-size:10px;color:#ffaa66;margin-top:4px;line-height:1.6}
+
+.pz-loc{padding:8px 12px;border-bottom:1px solid rgba(255,102,0,0.08)}
+.pz-name{font-size:11px;color:#ffcc88;font-weight:bold;margin-bottom:2px}
+.pz-note{font-size:9px;color:var(--dim-text);margin-bottom:4px}
+.pz-bar-wrap{height:6px;background:rgba(255,255,255,0.06);border-radius:1px;overflow:hidden}
+.pz-bar{height:100%;border-radius:1px;transition:width 0.5s}
+.pz-bar.quiet   {background:#3a6655}
+.pz-bar.normal  {background:#00ff88}
+.pz-bar.elevated{background:#ff8c42}
+.pz-bar.critical{background:#ff3a3a}
+.pz-bar.unknown {background:#3a5566;width:100%!important;opacity:0.4}
+.pz-label{font-size:9px;margin-top:3px;letter-spacing:1px}
+.pz-label.quiet   {color:#3a6655}
+.pz-label.normal  {color:#00ff88}
+.pz-label.elevated{color:#ff8c42}
+.pz-label.critical{color:#ff3a3a}
+.pz-label.unknown {color:#3a5566}
+
+.pz-explain{
+  margin:10px;padding:10px;border:1px solid rgba(255,102,0,0.2);
+  font-size:10px;color:#aa7755;line-height:1.7;
+}
+
+/* ── POLYPULSE ── */
+.pp-card{
+  background:rgba(0,0,0,0.3);border:1px solid rgba(255,102,0,0.15);
+  padding:7px 8px;cursor:pointer;transition:background 0.15s;
+}
+.pp-card:hover{background:rgba(255,102,0,0.06)}
+.pp-pair{font-size:10px;font-weight:bold;color:#ffcc88;letter-spacing:1px}
+.pp-label{font-size:9px;color:var(--dim-text);margin:1px 0 4px}
+.pp-bar-wrap{height:5px;background:rgba(255,255,255,0.05);border-radius:1px}
+.pp-bar{height:100%;border-radius:1px;transition:width 0.6s}
+.pp-bar.low      {background:#3a6655}
+.pp-bar.moderate {background:#4a9eff}
+.pp-bar.elevated {background:#ff8c42}
+.pp-bar.critical {background:#ff3a3a}
+.pp-bar.unknown  {background:#333;width:100%!important;opacity:0.3}
+.pp-pct{font-size:10px;margin-top:3px}
+.pp-pct.low      {color:#3a7755}
+.pp-pct.moderate {color:#4a9eff}
+.pp-pct.elevated {color:#ff8c42}
+.pp-pct.critical {color:#ff3a3a}
+.pp-pct.unknown  {color:#444}
+
+/* ── COUNTRY HIGHLIGHTS ── */
+.country-controls{
+  position:absolute;top:8px;right:8px;z-index:500;
+  display:flex;flex-direction:column;gap:3px;align-items:flex-end;
+}
+.cc-btn{
+  padding:4px 9px;font-size:10px;letter-spacing:1px;cursor:pointer;
+  border:1px solid;background:rgba(7,12,18,0.88);transition:all 0.2s;
+  font-family:'Courier New',monospace;user-select:none;
+}
+.cc-btn.off{opacity:0.25}
+
+/* ── NO-KEY NOTICE ── */
+.notice{
+  margin:10px;padding:10px;border:1px solid rgba(255,204,0,0.3);
+  color:var(--yellow);font-size:11px;line-height:1.7;
+}
+.notice code{background:rgba(255,204,0,0.1);padding:1px 4px;color:#ffeeaa}
+
+/* ── LEAFLET OVERRIDES ── */
+.leaflet-container{background:#07080a}
+.leaflet-popup-content-wrapper{
+  background:rgba(7,12,18,0.97);border:1px solid #00ff8844;
+  color:var(--text);border-radius:1px;
+}
+.leaflet-popup-tip{background:rgba(7,12,18,0.97)}
+.leaflet-popup-content{margin:10px 12px;font-family:'Courier New',monospace;font-size:11px}
+.leaflet-popup-content b{color:#fff}
+.lp-type{font-size:9px;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px}
+.lp-name{font-size:13px;font-weight:bold;color:#fff;margin-bottom:6px}
+.lp-detail{color:var(--text);line-height:1.6}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#00ff8830;border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div id="logo">&#9632; SITREP // PERSIAN GULF</div>
+  <div class="pill p-red"  id="threat-pill">THREAT: CRITICAL</div>
+  <div class="pill p-green" id="adsb-pill">ADS-B: LIVE</div>
+  <div class="pill p-yellow" id="ais-pill">AIS: OFFLINE</div>
+  <div class="pill p-blue"  id="feed-pill">FEEDS: 0</div>
+  <div class="pill p-orange" id="mil-pill">MIL AC: 0</div>
+  <div class="pill p-orange" id="pizza-pill" onclick="document.querySelector('[onclick*=pizza]').click()" style="cursor:pointer" title="Click to open Pizza Index">&#127829; PIZZA: --</div>
+  <div id="utc-clock">--:--:-- UTC</div>
+</div>
+
+<!-- ALERT BANNER -->
+<div id="alert"></div>
+
+<!-- MAIN MAP AREA -->
+<div id="main">
+  <div id="map"></div>
+
+  <div id="map-controls">
+    <div class="mctrl mctrl-ac" id="mc-ac" onclick="toggleLayer('ac')">&#9650; AIRCRAFT</div>
+    <div class="mctrl mctrl-vs" id="mc-vs" onclick="toggleLayer('vs')">&#9670; VESSELS</div>
+    <div class="mctrl mctrl-bs" id="mc-bs" onclick="toggleLayer('bs')">&#9724; BASES</div>
+    <div class="mctrl mctrl-mk" id="mc-mk" onclick="toggleLayer('mk')">&#9671; MARKERS</div>
+    <div class="mctrl" id="mc-cv"  style="border-color:#00ffff;color:#00ffff" onclick="toggleLayer('cv')">&#9758; CARRIERS</div>
+    <div class="mctrl" id="mc-oil" style="border-color:#ff6600;color:#ff6600" onclick="toggleLayer('oil')">&#9632; OIL INFRA</div>
+    <div class="mctrl off" id="mc-satbase" style="border-color:#44dd88;color:#44dd88" onclick="toggleSatBase()">🌍 EARTH VIEW</div>
+    <div class="mctrl" id="mc-fire" style="border-color:#ff2200;color:#ff2200" onclick="toggleLayer('fire')">&#9679; THERMAL</div>
+    <div class="mctrl mctrl-mk" style="margin-top:6px" onclick="openMarkerModal(null)">+ ADD MARKER</div>
+    <div class="mctrl off" id="mc-probe" style="border-color:#44dd88;color:#44dd88;margin-top:4px" onclick="toggleProbeMode()">&#128269; PROBE</div>
+    <div class="mctrl" style="border-color:#556677;color:#556677;margin-top:10px;font-size:9px" onclick="map.setView([26.5,56.0],6)">&#9654; GULF VIEW</div>
+    <div class="mctrl" style="border-color:#556677;color:#556677;font-size:9px" onclick="map.setView([23.5,121.0],6)">&#9654; TAIWAN VIEW</div>
+    <div class="mctrl" style="border-color:#556677;color:#556677;font-size:9px" onclick="map.setView([30,90],3)">&#9654; GLOBAL VIEW</div>
+  </div>
+
+  <!-- Country highlight toggles (top-right of map) -->
+  <div class="country-controls" id="country-controls">
+    <div class="cc-btn on" id="cc-iran"   style="border-color:#ff3a3a;color:#ff3a3a" onclick="toggleCountry('iran')">&#9632; IRAN</div>
+    <div class="cc-btn on" id="cc-usa"    style="border-color:#4a9eff;color:#4a9eff" onclick="toggleCountry('usa')">&#9632; USA</div>
+    <div class="cc-btn off" id="cc-israel" style="border-color:#aaaaff;color:#aaaaff" onclick="toggleCountry('israel')">&#9632; ISRAEL</div>
+    <div class="cc-btn off" id="cc-saudi"  style="border-color:#44cc88;color:#44cc88" onclick="toggleCountry('saudi')">&#9632; SAUDI</div>
+    <div class="cc-btn off" id="cc-iraq"   style="border-color:#ffaa00;color:#ffaa00" onclick="toggleCountry('iraq')">&#9632; IRAQ</div>
+    <div class="cc-btn off" id="cc-russia" style="border-color:#cc4444;color:#cc4444" onclick="toggleCountry('russia')">&#9632; RUSSIA</div>
+    <div class="cc-btn off" id="cc-china"  style="border-color:#ff6666;color:#ff6666" onclick="toggleCountry('china')">&#9632; CHINA</div>
+  </div>
+
+  <div id="map-stats">
+    <div class="mstat"><span class="mstat-val" id="s-ac" style="color:var(--yellow)">0</span><span class="mstat-lbl">AIRCRAFT</span></div>
+    <div class="mstat"><span class="mstat-val" id="s-mil" style="color:var(--red)">0</span><span class="mstat-lbl">MILITARY</span></div>
+    <div class="mstat"><span class="mstat-val" id="s-vs" style="color:var(--blue)">0</span><span class="mstat-lbl">VESSELS</span></div>
+    <div class="mstat"><span class="mstat-val" id="s-hot" style="color:var(--orange)">0</span><span class="mstat-lbl">HOT INTEL</span></div>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div id="tabs">
+    <div class="tab on" onclick="switchTab('news',this)">INTEL</div>
+    <div class="tab" onclick="switchTab('air',this)">AIR</div>
+    <div class="tab" onclick="switchTab('sea',this)">SEA</div>
+    <div class="tab pizza-tab" onclick="switchTab('pizza',this)">&#127829;PIZZA</div>
+    <div class="tab" onclick="switchTab('log',this)">LOG</div>
+    <div class="tab probe-tab" id="probe-tab" onclick="switchTab('probe',this)">&#128269; PROBE</div>
+  </div>
+  <div id="pane-news"  class="tabpane on"></div>
+  <div id="pane-air"   class="tabpane"></div>
+  <div id="pane-sea"   class="tabpane"></div>
+  <div id="pane-pizza" class="tabpane"></div>
+  <div id="pane-log"   class="tabpane"></div>
+  <div id="pane-probe" class="tabpane">
+    <div style="padding:10px;color:var(--dim-text);font-size:11px">
+      <b style="color:var(--yellow)">&#128269; CLAUDE PROBE</b><br>
+      Activate probe mode, then click any point on the map.<br>
+      Claude will fetch satellite imagery and analyse what's there.<br><br>
+      <button id="probe-btn" onclick="toggleProbeMode()" style="background:#1a2a1a;border:1px solid #44dd88;color:#44dd88;padding:6px 14px;cursor:pointer;font-family:monospace;font-size:12px;width:100%">
+        &#128269; ACTIVATE PROBE
+      </button>
+      <div id="probe-status" style="margin-top:6px;color:#556677;font-size:10px;text-align:center"></div>
+    </div>
+    <div id="probe-results" style="padding:0 10px 10px"></div>
+  </div>
+</div>
+
+<!-- BOTTOM TICKER -->
+<div id="ticker">
+  <div id="ticker-lbl">&#9632; LIVE FEED</div>
+  <div id="ticker-wrap"><span id="ticker-txt">Initializing situation room...</span></div>
+</div>
+
+<!-- ADD MARKER MODAL -->
+<div id="marker-modal">
+  <h3>&#9671; PLACE MARKER</h3>
+  <input type="text" id="mk-label" placeholder="Label (e.g. USS Lincoln CSG)">
+  <select id="mk-type">
+    <option value="carrier">Carrier Strike Group</option>
+    <option value="incident">Incident / Report</option>
+    <option value="friendly">Friendly Forces</option>
+    <option value="hostile">Hostile / Threat</option>
+    <option value="note">Intelligence Note</option>
+  </select>
+  <div class="modal-row">
+    <input type="number" id="mk-lat" placeholder="Lat" step="0.001">
+    <input type="number" id="mk-lon" placeholder="Lon" step="0.001">
+  </div>
+  <input type="text" id="mk-note" placeholder="Notes (optional)">
+  <div class="modal-btns">
+    <button class="btn btn-green" onclick="saveMarker()">PLACE</button>
+    <button class="btn btn-dim"   onclick="closeMarkerModal()">CANCEL</button>
+    <span style="font-size:10px;color:var(--dim-text);margin-left:auto;align-self:center">Click map to set coords</span>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// MAP INIT
+// ═══════════════════════════════════════════
+const map = L.map('map', {
+  center: [26.5, 56.0], zoom: 6,
+  zoomControl: false, attributionControl: false,
+});
+
+// Base tile layers
+const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  {maxZoom:19, subdomains:'abcd'});
+const esriLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  {maxZoom:19, attribution:'Esri World Imagery'});
+const esriLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+  {maxZoom:19, opacity:0.7});
+let satBaseOn = false;
+darkLayer.addTo(map);
+
+function toggleSatBase(){
+  satBaseOn = !satBaseOn;
+  const btn = document.getElementById('mc-satbase');
+  if(satBaseOn){
+    map.removeLayer(darkLayer);
+    esriLayer.addTo(map);
+    esriLabels.addTo(map);
+    // push labels below data layers
+    esriLabels.setZIndex(2);
+    btn.classList.remove('off');
+    btn.textContent = '🌍 TACTICAL';
+  } else {
+    map.removeLayer(esriLayer);
+    map.removeLayer(esriLabels);
+    darkLayer.addTo(map);
+    btn.classList.add('off');
+    btn.textContent = '🌍 EARTH VIEW';
+  }
+}
+
+L.control.zoom({position:'bottomright'}).addTo(map);
+
+// Layer groups
+const LY = {
+  ac:   L.layerGroup().addTo(map),
+  vs:   L.layerGroup().addTo(map),
+  bs:   L.layerGroup().addTo(map),
+  mk:   L.layerGroup().addTo(map),
+  oil:  L.layerGroup().addTo(map),
+  fire: L.layerGroup().addTo(map),
+};
+const LV = {ac:true, vs:true, bs:true, mk:true, oil:true, fire:true};
+
+
+
+function toggleLayer(id){
+  LV[id] = !LV[id];
+  const layer = LY[id];
+  const btn   = document.getElementById('mc-'+id);
+  if(!layer) return;
+  if(LV[id]) { layer.addTo(map); if(btn) btn.classList.remove('off'); }
+  else { map.removeLayer(layer); if(btn) btn.classList.add('off'); }
+}
+
+// Click map to set marker coords
+// ── PROBE MODE ──
+let probeActive = false;
+function toggleProbeMode(){
+  probeActive = !probeActive;
+  const mapEl  = document.getElementById('map');
+  const btn    = document.getElementById('mc-probe');
+  const pBtn   = document.getElementById('probe-btn');
+  const status = document.getElementById('probe-status');
+  if(probeActive){
+    mapEl.classList.add('probe-active');
+    btn.classList.remove('off');
+    btn.textContent = '⊗ PROBE ACTIVE';
+    if(pBtn) { pBtn.textContent = '⊗ DEACTIVATE PROBE'; pBtn.style.borderColor='#ff4444'; pBtn.style.color='#ff4444'; }
+    if(status) status.textContent = 'Click any point on the map to analyse...';
+    switchTab('probe', document.getElementById('probe-tab'));
+  } else {
+    mapEl.classList.remove('probe-active');
+    btn.classList.add('off');
+    btn.textContent = '🔍 PROBE';
+    if(pBtn) { pBtn.textContent = '🔍 ACTIVATE PROBE'; pBtn.style.borderColor='#44dd88'; pBtn.style.color='#44dd88'; }
+    if(status) status.textContent = '';
+  }
+}
+
+async function runProbe(lat, lon){
+  const zoom   = map.getZoom();
+  const status = document.getElementById('probe-status');
+  const results= document.getElementById('probe-results');
+  if(status) status.textContent = `Fetching imagery + querying Claude... (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+
+  // Temp loading card
+  const loadCard = document.createElement('div');
+  loadCard.className = 'probe-card';
+  loadCard.innerHTML = `<div class="probe-coords">&#128269; ${lat.toFixed(5)}N, ${lon.toFixed(5)}E  [zoom ${zoom}]</div><div class="probe-text" style="color:#445544">Analysing satellite imagery...</div>`;
+  results.insertBefore(loadCard, results.firstChild);
+
+  try {
+    const r = await fetch('/api/probe', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({lat, lon, zoom})
+    });
+    const d = await r.json();
+    if(d.error){
+      loadCard.querySelector('.probe-text').textContent = '⚠ ' + d.error;
+      loadCard.querySelector('.probe-text').style.color = '#ff4444';
+    } else {
+      loadCard.querySelector('.probe-text').textContent = d.analysis;
+      loadCard.querySelector('.probe-text').style.color = '#c8d8c8';
+      loadCard.innerHTML += `<div class="probe-time">${new Date().toUTCString()}</div>`;
+    }
+  } catch(e){
+    loadCard.querySelector('.probe-text').textContent = '⚠ Request failed: ' + e;
+    loadCard.querySelector('.probe-text').style.color = '#ff4444';
+  }
+  if(status) status.textContent = 'Ready — click map for another probe.';
+}
+
+map.on('click', e => {
+  if(probeActive){
+    runProbe(e.latlng.lat, e.latlng.lng);
+    return;
+  }
+  const m = document.getElementById('marker-modal');
+  if(m.style.display === 'block'){
+    document.getElementById('mk-lat').value = e.latlng.lat.toFixed(4);
+    document.getElementById('mk-lon').value = e.latlng.lng.toFixed(4);
+  }
+});
+
+// ═══════════════════════════════════════════
+// OIL & GAS INFRASTRUCTURE
+// ═══════════════════════════════════════════
+
+// ── Pipelines ──
+const PIPELINES = [
+  {
+    name: 'Saudi East-West Pipeline (Petroline)',
+    note: 'Capacity: 5 Mbpd<br>Abqaiq → Yanbu (Red Sea)<br><b>Key Hormuz bypass.</b> If Strait closes, Saudi Arabia can reroute up to 5M bbl/day here. Partially offsets disruption.',
+    color: '#ff6600',
+    coords: [[26.00,49.67],[25.5,47.5],[25.1,45.0],[24.7,42.5],[24.09,38.07]],
+  },
+  {
+    name: 'UAE Habshan–Fujairah Pipeline',
+    note: 'Capacity: 1.5 Mbpd<br>Habshan → Fujairah (Gulf of Oman)<br><b>Bypasses Strait of Hormuz entirely.</b> UAE can export directly to Indian Ocean. Operational since 2012.',
+    color: '#ff6600',
+    coords: [[23.46,53.69],[23.8,54.2],[24.3,55.1],[25.12,56.34]],
+  },
+  {
+    name: 'Iraq–Turkey Pipeline (Kirkuk–Ceyhan)',
+    note: 'Capacity: ~0.9 Mbpd (degraded)<br>Kirkuk → Ceyhan (Mediterranean)<br>Currently disrupted — Kurdish region dispute. Bypasses Gulf entirely when operational.',
+    color: '#ffaa00',
+    coords: [[35.47,44.39],[36.2,43.1],[36.8,41.5],[37.1,39.5],[36.79,35.76]],
+  },
+  {
+    name: 'BTC Pipeline (Baku–Tbilisi–Ceyhan)',
+    note: 'Capacity: 1.2 Mbpd<br>Baku (Azerbaijan) → Ceyhan (Turkey/Med)<br>Caspian oil bypassing Russia and the Gulf. Strategically critical NATO-adjacent route.',
+    color: '#ffaa00',
+    coords: [[40.41,49.87],[41.0,47.5],[41.69,44.83],[41.1,42.5],[40.5,41.0],[38.5,38.5],[36.79,35.76]],
+  },
+  {
+    name: 'Arab Gas Pipeline',
+    note: 'Capacity: ~10 bcm/yr gas<br>Egypt → Jordan → Syria → Lebanon<br>Currently non-operational (Syria conflict). Shows regional gas interconnect vulnerability.',
+    color: '#44aaff',
+    coords: [[31.12,33.80],[29.53,35.00],[31.95,35.93],[33.51,36.29],[33.9,35.5]],
+    dash: '8,5',
+  },
+  {
+    name: 'SUMED Pipeline (Egypt)',
+    note: 'Capacity: 2.5 Mbpd<br>Ain Sukhna (Red Sea) → Sidi Kerir (Mediterranean)<br>Bypasses Suez Canal for supertankers. Critical if Bab al-Mandab + Suez both disrupted.',
+    color: '#ff6600',
+    coords: [[29.60,32.35],[30.2,31.5],[30.8,30.5],[31.10,29.66]],
+  },
+  {
+    name: 'Trans-Israel Pipeline (EAPC)',
+    note: 'Capacity: ~0.6 Mbpd<br>Eilat (Red Sea) → Ashkelon (Mediterranean)<br>Quietly expanded with UAE (Abraham Accords). Gulf oil to Med without Suez.',
+    color: '#4a9eff',
+    coords: [[29.55,34.95],[30.5,34.90],[31.66,34.57]],
+    dash: '6,4',
+  },
+];
+
+// ── Tanker Routes ──
+const TANKER_ROUTES = [
+  {
+    name: 'Persian Gulf → Indian Ocean (Main Tanker Route)',
+    note: '<b>~20% of global oil</b> transits here daily<br>~18 million bbl/day<br>Route: Strait of Hormuz → Gulf of Oman → Arabian Sea → global markets<br>Any Hormuz closure adds ~15 days and $2–3/bbl via alternative routes',
+    coords: [[26.56,56.39],[24.5,58.5],[22.0,60.5],[16.0,62.0],[12.59,43.39]],
+    color: '#ff4400',
+  },
+  {
+    name: 'Red Sea → Suez Canal Route',
+    note: 'Post-Bab al-Mandab northbound<br>~5 Mbpd + massive container traffic<br>Houthi threat currently ACTIVE in this corridor',
+    coords: [[12.59,43.39],[15.0,42.5],[20.0,38.5],[27.0,34.0],[30.0,32.5],[30.7,32.3]],
+    color: '#ff4400',
+  },
+  {
+    name: 'Arabian Sea → Cape of Good Hope (Bypass Route)',
+    note: 'If Hormuz + Bab al-Mandab both blocked<br>Adds ~15–20 days voyage<br>+$3–5/bbl cost increase<br>Last used at scale during 1973–75 oil crisis',
+    coords: [[22.0,60.5],[15.0,65.0],[5.0,68.0],[-10.0,50.0],[-25.0,35.0],[-34.36,18.47]],
+    color: '#ff8800',
+    dash: '10,6',
+  },
+];
+
+// ── Oil Export Terminals ──
+const OIL_TERMINALS = [
+  {n:'Kharg Island',       lat:29.24,lon:50.30, note:'<b>IRAN — main export terminal</b><br>~90% of all Iranian oil exports<br>~2.5 Mbpd capacity<br>Prime strike target in any conflict'},
+  {n:'Ras Tanura',         lat:26.64,lon:50.16, note:'<b>SAUDI ARAMCO — world\'s largest terminal</b><br>~7 Mbpd capacity<br>Struck by Houthi drone 2021<br>Destruction = catastrophic global supply shock'},
+  {n:'Abqaiq Processing',  lat:25.93,lon:49.67, note:'<b>SAUDI — world\'s largest oil facility</b><br>Processes ~7% of global supply<br>Attacked by drones/missiles Sep 2019<br>Took 5.7 Mbpd offline for weeks'},
+  {n:'Fujairah Terminal',  lat:25.12,lon:56.34, note:'<b>UAE — Hormuz bypass terminal</b><br>Receives ADCO pipeline (1.5 Mbpd)<br>Direct Indian Ocean access<br>Key to UAE\'s Hormuz closure resilience'},
+  {n:'Mina al-Ahmadi',     lat:29.07,lon:48.15, note:'Kuwait — main export terminal<br>~1.7 Mbpd capacity<br>All exports must transit Hormuz'},
+  {n:'Basra Oil Terminal', lat:29.69,lon:48.82, note:'Iraq — ABOT/KAAOT offshore terminals<br>~3.5 Mbpd Iraqi export capacity<br>100% Hormuz-dependent<br>Iraq has NO alternative route currently'},
+  {n:'Das Island',         lat:25.15,lon:52.87, note:'UAE — LNG + condensate terminal<br>Major LNG exporter to Asia<br>Hormuz-dependent'},
+  {n:'Lavan Island',       lat:26.81,lon:53.36, note:'Iran — secondary export terminal<br>IRGC Navy patrol base co-located'},
+  {n:'Yanbu Terminal',     lat:24.09,lon:38.07, note:'<b>Saudi — Red Sea terminal</b><br>Receives East-West Pipeline<br><b>Hormuz bypass outlet</b><br>~5 Mbpd surge capacity'},
+  {n:'Ceyhan Terminal',    lat:36.79,lon:35.76, note:'Turkey — Mediterranean terminal<br>Receives BTC (1.2 Mbpd) + Kirkuk pipeline<br>Completely bypasses Gulf and Suez'},
+  {n:'Ain Sukhna',         lat:29.60,lon:32.35, note:'Egypt — SUMED Red Sea inlet<br>Receives Gulf oil by tanker<br>Pumped 200km to Mediterranean via SUMED'},
+];
+
+// Draw pipelines
+PIPELINES.forEach(p=>{
+  const line = L.polyline(p.coords, {
+    color: p.color, weight: 3, opacity: 0.75,
+    dashArray: p.dash || null,
+  });
+  line.bindPopup(`
+    <div style="min-width:210px">
+      <div class="lp-type" style="color:#ff6600">PIPELINE</div>
+      <div class="lp-name">${p.name}</div>
+      <div class="lp-detail">${p.note}</div>
+    </div>`);
+  LY.oil.addLayer(line);
+});
+
+// Draw tanker routes
+TANKER_ROUTES.forEach(r=>{
+  const line = L.polyline(r.coords, {
+    color: r.color, weight: r.dash ? 2 : 2.5,
+    opacity: r.dash ? 0.45 : 0.6,
+    dashArray: r.dash || '4,3',
+  });
+  line.bindPopup(`
+    <div style="min-width:210px">
+      <div class="lp-type" style="color:#ff4400">TANKER ROUTE</div>
+      <div class="lp-name">${r.name}</div>
+      <div class="lp-detail">${r.note}</div>
+    </div>`);
+  LY.oil.addLayer(line);
+});
+
+// Draw oil terminals
+function oilTermIcon(critical){
+  const col = critical ? '#ff4400' : '#ff8800';
+  return L.divIcon({
+    html:`<div style="color:${col};font-size:15px;text-shadow:0 0 8px ${col};cursor:pointer;line-height:1">&#9632;</div>`,
+    className:'',iconSize:[15,15],iconAnchor:[7,7]
+  });
+}
+
+const CRITICAL_TERMINALS = ['Kharg Island','Ras Tanura','Abqaiq Processing'];
+OIL_TERMINALS.forEach(t=>{
+  const crit = CRITICAL_TERMINALS.includes(t.n);
+  const m = L.marker([t.lat,t.lon],{icon:oilTermIcon(crit)});
+  m.bindPopup(`
+    <div style="min-width:190px">
+      <div class="lp-type" style="color:${crit?'#ff4400':'#ff8800'}">${crit?'CRITICAL OIL TERMINAL':'OIL TERMINAL'}</div>
+      <div class="lp-name">${t.n}</div>
+      <div class="lp-detail">${t.note}</div>
+      <div style="margin-top:5px;font-size:9px;color:#446655">${t.lat.toFixed(3)}, ${t.lon.toFixed(3)}</div>
+    </div>`);
+  LY.oil.addLayer(m);
+});
+
+// ═══════════════════════════════════════════
+// KEY LOCATIONS
+// ═══════════════════════════════════════════
+const LOCS = [
+  // US / Coalition Bases
+  {n:'Al Udeid AB',     lat:25.1177,lon:51.3150,  t:'us',   d:'USAF CENTCOM FWD HQ<br>F-15E, B-52H, KC-135, E-8 JSTARS<br>~100 aircraft'},
+  {n:'NSA Bahrain',     lat:26.2285,lon:50.5959,  t:'us',   d:'US 5th Fleet / NAVCENT HQ<br>Commands all USN assets in CENTCOM AOR'},
+  {n:'Al Dhafra AB',    lat:24.2481,lon:54.5476,  t:'us',   d:'F-22, F-35A, U-2, RQ-4 Global Hawk<br>UAE — USAF 380th AEW'},
+  {n:'Ali Al Salem AB', lat:29.3467,lon:47.5208,  t:'us',   d:'USAF Kuwait<br>A-10, F/A-18 rotations'},
+  {n:'Camp Arifjan',    lat:29.1908,lon:47.8717,  t:'us',   d:'US Army Kuwait<br>ARCENT logistics hub'},
+  {n:'Al Minhad AB',    lat:25.0278,lon:55.3667,  t:'us',   d:'UAE — coalition air base<br>RAAF, RAF rotations'},
+  {n:'Diego Garcia',    lat:-7.3195,lon:72.4230,  t:'us',   d:'B-52H strategic bombers<br>SSN/SSBN support<br>Prepositioned war stocks'},
+
+  // Iran Military
+  {n:'Bandar Abbas Naval',lat:27.1865,lon:56.2808,t:'ir',   d:'Iran main naval base<br>Regular Navy + IRGCN<br>Submarines, frigates, corvettes'},
+  {n:'Qeshm Island',    lat:26.75,  lon:55.90,   t:'ir',   d:'IRGC Navy — fast attack boats<br>Mine warfare assets'},
+  {n:'Jask Naval Base', lat:25.638, lon:57.769,  t:'ir',   d:'NEW — Iran\'s base outside Strait<br>Submarines, AShMs'},
+  {n:'Lavan Island',    lat:26.808, lon:53.358,  t:'ir',   d:'IRGC Navy patrol base<br>Gulf approaches'},
+  {n:'Chahbahar',       lat:25.291, lon:60.641,  t:'ir',   d:'Iran SE naval base<br>Indian Ocean access'},
+  {n:'Imam Ali AB',     lat:29.53,  lon:49.93,   t:'ir',   d:'Iran air base, Khuzestan<br>Su-24 fencer strike aircraft'},
+  {n:'Bandar Imam Khomeini',lat:30.45,lon:49.07, t:'ir',   d:'Major port / oil terminal<br>Strategic economic target'},
+
+  // Nuclear
+  {n:'Fordow (Nuclear)', lat:34.884,lon:50.571,  t:'nuke', d:'Underground enrichment facility<br>90m deep — bunker-buster target<br>~60% enrichment reported'},
+  {n:'Natanz (Nuclear)', lat:33.724,lon:51.726,  t:'nuke', d:'Main enrichment site<br>IR-1 + advanced centrifuges<br>Previously struck by Stuxnet'},
+  {n:'Bushehr (Nuclear)',lat:28.829,lon:50.887,  t:'nuke', d:'1000MW nuclear power plant<br>Russian-built — strike implications'},
+  {n:'Isfahan — ENTC',   lat:32.681,lon:51.720,  t:'nuke', d:'Isfahan Nuclear Technology Center<br>Research reactors — within city limits<br>~15km from UCF'},
+  {n:'Isfahan — UCF',    lat:32.521,lon:51.730,  t:'nuke', d:'Uranium Conversion Facility (UCF)<br>UF6 production — IAEA monitored<br>~15km south of Isfahan city'},
+  {n:'Arak (Nuclear)',   lat:34.28, lon:49.30,   t:'nuke', d:'Heavy water reactor<br>Plutonium production potential'},
+
+  // Chokepoints
+  {n:'Strait of Hormuz',lat:26.562,lon:56.392,  t:'choke',d:'<b>~20% global oil transit</b><br>~18M bbl/day<br>Minimum width: 21 nautical miles<br>IRGC mine threat: HIGH'},
+  {n:'Bab al-Mandab',    lat:12.590,lon:43.390,  t:'choke',d:'Red Sea chokepoint<br>Houthi threat active<br>~5M bbl/day transit'},
+
+  // Israel
+  {n:'Nevatim AB',       lat:31.208,lon:35.012,  t:'ally', d:'IDF primary strike base<br>F-35I Adir squadron<br>Long-range strike capable (Iran ~1600km)'},
+  {n:'Tel Nof AB',       lat:31.840,lon:34.819,  t:'ally', d:'IDF — F-15 / KC-135 tankers<br>Refueling for Iran strike missions'},
+  {n:'Ramon AB',         lat:30.776,lon:34.667,  t:'ally', d:'IDF — F-35I, F-16 squadrons'},
+];
+
+const ICON_CFG = {
+  us:    {sym:'&#9724;',col:'#00ff88',sz:13},
+  ir:    {sym:'&#9724;',col:'#ff3a3a',sz:13},
+  nuke:  {sym:'&#9762;',col:'#ff8c00',sz:17},
+  choke: {sym:'&#8855;',col:'#ffff00',sz:20},
+  ally:  {sym:'&#9724;',col:'#4a9eff',sz:12},
+};
+
+function mkIcon(t, glow){
+  const c = ICON_CFG[t] || {sym:'&#9679;',col:'#fff',sz:12};
+  const g = glow||c.col;
+  return L.divIcon({
+    html:`<div style="color:${c.col};font-size:${c.sz}px;text-shadow:0 0 7px ${g};cursor:pointer;line-height:1">${c.sym}</div>`,
+    className:'',iconSize:[c.sz,c.sz],iconAnchor:[c.sz/2,c.sz/2]
+  });
+}
+
+const TYPE_LABELS = {us:'US BASE',ir:'IRAN MILITARY',nuke:'NUCLEAR SITE',choke:'CHOKEPOINT',ally:'ALLIED BASE'};
+const TYPE_COLS   = {us:'#00ff88',ir:'#ff3a3a',nuke:'#ff8c00',choke:'#ffff00',ally:'#4a9eff'};
+
+LOCS.forEach(loc=>{
+  const m = L.marker([loc.lat,loc.lon],{icon:mkIcon(loc.t)});
+  m.bindPopup(`
+    <div style="min-width:190px">
+      <div class="lp-type" style="color:${TYPE_COLS[loc.t]||'#aaa'}">${TYPE_LABELS[loc.t]||loc.t}</div>
+      <div class="lp-name">${loc.n}</div>
+      <div class="lp-detail">${loc.d}</div>
+      <div style="margin-top:6px;font-size:9px;color:#446655">${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}</div>
+    </div>`);
+  LY.bs.addLayer(m);
+});
+
+// ── Taiwan / South China Sea Locations ──
+const TAIWAN_LOCS = [
+  {n:'Yokosuka Naval Base',  lat:35.29, lon:139.67, t:'us',   d:'7th Fleet HQ — USS George Washington homeport<br>Aegis destroyers, submarines'},
+  {n:'Kadena AB (Okinawa)',  lat:26.36, lon:127.77, t:'us',   d:'USAF 18th Wing — F-15C/D, KC-135, E-3 AWACS<br>Largest US air base in Asia'},
+  {n:'Andersen AFB (Guam)', lat:13.58, lon:144.93,  t:'us',   d:'B-52H, B-1B bombers — F-22 rotations<br>Nuclear capable — 2,800nm from Taiwan'},
+  {n:'NAF Atsugi',           lat:35.45, lon:139.45, t:'us',   d:'US Navy carrier air wing base — P-8 Poseidon'},
+  {n:'Misawa AB',            lat:40.70, lon:141.37, t:'us',   d:'F-16CJ, RC-135 Rivet Joint — SIGINT vs China/DPRK'},
+  {n:'Camp Foster (Okinawa)',lat:26.27, lon:127.74, t:'us',   d:'III MEF — ~19,000 US Marines on Okinawa'},
+  {n:'Osan AB (S.Korea)',    lat:37.08, lon:127.03, t:'us',   d:'7th AF HQ — A-10, F-16, U-2'},
+  {n:'Chiashan AB (Taiwan)', lat:23.97, lon:121.60, t:'ally', d:'ROCAF — hardened underground mountain hangars<br>Primary Taiwan survivability asset'},
+  {n:'Hualien AB (Taiwan)',  lat:24.02, lon:121.62, t:'ally', d:'ROCAF — F-16V fighters, east coast hardened base'},
+  {n:'Tainan AB (Taiwan)',   lat:22.95, lon:120.21, t:'ally', d:'ROCAF — F-CK-1 Indigenous fighters'},
+  {n:'Yulin Naval Base',     lat:18.22, lon:109.52, t:'ir',   d:'PLAN South Sea Fleet<br><b>Type 094 SSBNs (nuclear submarines)</b><br>Underground submarine tunnels'},
+  {n:'Zhanjiang Naval Base', lat:21.26, lon:110.40, t:'ir',   d:'PLAN South Sea Fleet HQ<br>Type 055 destroyers, amphibious ships'},
+  {n:'Ningbo-Zhoushan',      lat:29.94, lon:121.95, t:'ir',   d:'PLAN East Sea Fleet HQ<br>~280nm from Taiwan — closest major base<br>Amphibious assault ships (Type 071/075)'},
+  {n:'Qingdao Naval Base',   lat:36.06, lon:120.33, t:'ir',   d:'PLAN North Sea Fleet HQ — nuclear submarines'},
+  {n:'Fujian/Xiamen (PLA)',  lat:24.48, lon:118.09, t:'ir',   d:'PLA Eastern Theatre Command<br>DF-16, DF-21D missiles — 110nm from Taiwan'},
+  {n:'Suidong (PLAN Amphib)',lat:23.31, lon:116.70, t:'ir',   d:'PLAN amphibious base — Type 071 LPDs, Type 075 LHDs<br>Invasion staging point'},
+  {n:'Taiwan Strait',        lat:24.50, lon:119.50, t:'choke',d:'<b>110 miles wide at narrowest</b><br>PLAN exercises simulate blockade/invasion routinely'},
+  {n:'Miyako Strait',        lat:24.70, lon:125.30, t:'choke',d:'PLAN transit route to Pacific<br>US/Japan monitor continuously'},
+  {n:'Luzon Strait',         lat:20.00, lon:121.50, t:'choke',d:'US submarine transit corridor — Philippines to Taiwan'},
+];
+
+TAIWAN_LOCS.forEach(loc=>{
+  const m = L.marker([loc.lat,loc.lon],{icon:mkIcon(loc.t)});
+  m.bindPopup(`<div style="min-width:190px">
+    <div class="lp-type" style="color:${TYPE_COLS[loc.t]||'#aaa'}">${TYPE_LABELS[loc.t]||loc.t}</div>
+    <div class="lp-name">${loc.n}</div>
+    <div class="lp-detail">${loc.d}</div>
+    <div style="margin-top:5px;font-size:9px;color:#446655">${loc.lat.toFixed(3)}, ${loc.lon.toFixed(3)}</div>
+  </div>`);
+  LY.bs.addLayer(m);
+});
+
+// Taiwan Strait highlight
+L.polyline([[25.5,119.0],[22.0,120.5]],{color:'rgba(255,255,0,0.2)',weight:14,dashArray:'6,4'}).addTo(LY.bs);
+L.polyline([[25.5,119.0],[22.0,120.5]],{color:'rgba(255,255,0,0.55)',weight:1}).addTo(LY.bs);
+
+// ── US CARRIER STRIKE GROUPS — Last publicly reported positions ──
+const CARRIERS = [
+  {name:'USS Gerald R. Ford (CVN-78)',    lat:35.52, lon:24.02,   deployed:true,
+   status:'IN REPAIR — SOUDA BAY, CRETE',
+   note:'Confirmed in live USNI feed — arrived for repairs after launching system accident<br>CVW-8: F/A-18E/F, EA-18G, E-2D, F-35C'},
+  {name:'USS George Washington (CVN-73)', lat:35.29, lon:139.67,  deployed:true,
+   status:'FORWARD DEPLOYED — YOKOSUKA, JAPAN',
+   note:'7th Fleet forward deployed carrier — closest to Taiwan<br>Home port or Western Pacific ops<br>~600nm from Taiwan Strait'},
+  {name:'USS Harry S. Truman (CVN-75)',   lat:36.94, lon:-76.33,  deployed:false,
+   status:'HOMEPORT — NORFOLK, VA',
+   note:'Recently completed Med/Red Sea deployment 2024-25'},
+  {name:'USS Dwight D. Eisenhower (CVN-69)',lat:36.94,lon:-76.33, deployed:false,
+   status:'HOMEPORT — NORFOLK, VA',
+   note:'Record-length Red Sea deployment 2024 vs Houthis — now in maintenance'},
+  {name:'USS Abraham Lincoln (CVN-72)',   lat:47.55, lon:-122.65, deployed:false,
+   status:'HOMEPORT — BREMERTON, WA',
+   note:'Pacific Fleet — typically deploys to 7th Fleet (IndoPac)'},
+  {name:'USS Carl Vinson (CVN-70)',       lat:32.71, lon:-117.22, deployed:false,
+   status:'HOMEPORT — SAN DIEGO, CA',
+   note:'Pacific Fleet — deploys to IndoPac / 7th Fleet AOR'},
+  {name:'USS Theodore Roosevelt (CVN-71)',lat:32.71, lon:-117.22, deployed:false,
+   status:'HOMEPORT — SAN DIEGO, CA',
+   note:'Pacific Fleet — likely workup/maintenance cycle'},
+  {name:'USS Nimitz (CVN-68)',            lat:47.55, lon:-122.65, deployed:false,
+   status:'BREMERTON, WA — MAINTENANCE',
+   note:'Oldest active carrier — in maintenance/refuelling cycle 2025-26'},
+  {name:'USS Ronald Reagan (CVN-76)',     lat:32.71, lon:-117.22, deployed:false,
+   status:'SAN DIEGO — POST JAPAN DEPLOYMENT',
+   note:'Returned from Yokosuka Japan homeport 2024 — now San Diego maintenance'},
+  {name:'USS John C. Stennis (CVN-74)',   lat:47.55, lon:-122.65, deployed:false,
+   status:'BREMERTON — RCOH OVERHAUL',
+   note:'In Refuelling Complex Overhaul — NOT deployable, multi-year maintenance'},
+  {name:'USS George H.W. Bush (CVN-77)', lat:36.94, lon:-76.33,  deployed:false,
+   status:'HOMEPORT — NORFOLK, VA',
+   note:'Atlantic Fleet — periodic Med / 6th Fleet deployments'},
+];
+
+LY.cv = L.layerGroup().addTo(map);
+LV.cv  = true;
+
+CARRIERS.forEach(cv=>{
+  const col = cv.deployed ? '#00ffff' : '#2a5566';
+  const dot = cv.deployed ? `<div style="position:absolute;top:0;right:-5px;width:7px;height:7px;background:#00ffff;border-radius:50%;box-shadow:0 0 6px #00ffff"></div>` : '';
+  const icon = L.divIcon({
+    html:`<div style="position:relative;cursor:pointer;line-height:1"><div style="color:${col};font-size:20px;text-shadow:0 0 8px ${col}">&#9758;</div>${dot}</div>`,
+    className:'',iconSize:[22,20],iconAnchor:[11,10],
+  });
+  const m = L.marker([cv.lat,cv.lon],{icon});
+  m.bindPopup(`<div style="min-width:230px">
+    <div class="lp-type" style="color:${cv.deployed?'#00ffff':'#336677'}">${cv.deployed?'&#9733; DEPLOYED':'HOMEPORT / LAST KNOWN'}</div>
+    <div class="lp-name" style="color:${cv.deployed?'#fff':'#aaa'}">${cv.name}</div>
+    <div style="color:${cv.deployed?'#00ffff':'#446677'};font-size:10px;letter-spacing:1px;margin:3px 0">${cv.status}</div>
+    <div class="lp-detail">${cv.note}</div>
+    <div style="margin-top:6px;font-size:9px;color:#334455;font-style:italic">Source: USNI News / public reporting. NOT real-time.</div>
+  </div>`);
+  LY.cv.addLayer(m);
+});
+
+// Strait of Hormuz highlight
+L.polyline([[26.3,56.1],[26.9,57.6]],{color:'rgba(255,255,0,0.25)',weight:16,dashArray:'6,4'}).addTo(LY.bs);
+L.polyline([[26.3,56.1],[26.9,57.6]],{color:'rgba(255,255,0,0.7)',weight:1}).addTo(LY.bs);
+
+// Persian Gulf bounding box (faint)
+L.rectangle([[22.5,48.0],[30.5,65.0]],{color:'rgba(0,255,136,0.06)',weight:1,fill:false,dashArray:'4,6'}).addTo(LY.bs);
+
+// ═══════════════════════════════════════════
+// AIRCRAFT TRACKING
+// ═══════════════════════════════════════════
+const acMarkers = {};
+let acData = [];
+
+function acIcon(ac){
+  const col = ac.emergency ? '#ff0000' : ac.military ? '#ff8c42' : '#ffcc00';
+  const rot = ac.track||0;
+  return L.divIcon({
+    html:`<div style="color:${col};font-size:13px;transform:rotate(${rot}deg);text-shadow:0 0 5px ${col};line-height:1;cursor:pointer">&#9650;</div>`,
+    className:'',iconSize:[13,13],iconAnchor:[7,7]
+  });
+}
+
+function acPopup(ac){
+  const sq = ac.squawk;
+  const sqLabel = sq==='7500'?' [HIJACK]' : sq==='7600'?' [RADIO FAIL]' : sq==='7700'?' [EMERGENCY]' : '';
+  return `<div style="min-width:170px">
+    ${ac.emergency?`<div style="color:#ff3a3a;font-weight:bold;margin-bottom:4px">&#9888; EMERGENCY${sqLabel}</div>`:''}
+    ${ac.military?`<div class="lp-type" style="color:#ff8c42">MILITARY AIRCRAFT</div>`:''}
+    <div class="lp-name">${ac.callsign||ac.icao}</div>
+    <div class="lp-detail">
+      ICAO: ${ac.icao}<br>
+      Type: ${ac.type||'Unknown'}<br>
+      Alt:  ${(ac.alt||0).toLocaleString()} ft<br>
+      GS:   ${Math.round(ac.speed||0)} kts<br>
+      Hdg:  ${Math.round(ac.track||0)}&deg;<br>
+      SQK:  ${ac.squawk||'----'}
+    </div>
+  </div>`;
+}
+
+async function pollAircraft(){
+  try{
+    const d = await fetch('/api/aircraft').then(r=>r.json());
+    acData = d.aircraft||[];
+    const cur = new Set(acData.map(a=>a.icao));
+
+    // Remove stale
+    Object.keys(acMarkers).forEach(id=>{
+      if(!cur.has(id)){ LY.ac.removeLayer(acMarkers[id]); delete acMarkers[id]; }
+    });
+
+    let mil=0, emrg=0;
+    acData.forEach(ac=>{
+      if(!ac.lat||!ac.lon) return;
+      if(ac.military) mil++;
+      if(ac.emergency) emrg++;
+      if(acMarkers[ac.icao]){
+        acMarkers[ac.icao].setLatLng([ac.lat,ac.lon]);
+        acMarkers[ac.icao].setIcon(acIcon(ac));
+        acMarkers[ac.icao].setPopupContent(acPopup(ac));
+      } else {
+        const m = L.marker([ac.lat,ac.lon],{icon:acIcon(ac)}).bindPopup(acPopup(ac));
+        LY.ac.addLayer(m);
+        acMarkers[ac.icao]=m;
+      }
+    });
+
+    document.getElementById('s-ac').textContent  = acData.length;
+    document.getElementById('s-mil').textContent = mil;
+    document.getElementById('mil-pill').textContent = `MIL AC: ${mil}`;
+    if(emrg>0) showAlert(`&#9888; EMERGENCY SQUAWK — ${emrg} aircraft on 75xx codes`);
+
+    renderAirTab(acData);
+  } catch(e){ console.warn('ADS-B poll:',e); }
+}
+
+// ═══════════════════════════════════════════
+// VESSEL TRACKING
+// ═══════════════════════════════════════════
+const vsMarkers = {};
+let vsData = [];
+
+function vsIcon(v){
+  const col = v.military ? '#ff3a3a' : (v.type_code>=80&&v.type_code<=84) ? '#ff8c42' : '#4a9eff';
+  return L.divIcon({
+    html:`<div style="color:${col};font-size:11px;text-shadow:0 0 5px ${col};line-height:1;cursor:pointer">&#9670;</div>`,
+    className:'',iconSize:[11,11],iconAnchor:[6,6]
+  });
+}
+
+function vsPopup(v){
+  return `<div style="min-width:170px">
+    ${v.military?`<div class="lp-type" style="color:#ff3a3a">NAVAL VESSEL</div>`:''}
+    <div class="lp-name">${v.name||v.mmsi}</div>
+    <div class="lp-detail">
+      MMSI:   ${v.mmsi}<br>
+      Type:   ${v.type||'Unknown'}<br>
+      Speed:  ${v.speed||0} kts<br>
+      Course: ${v.course||0}&deg;<br>
+      Flag:   ${v.flag||'Unknown'}
+    </div>
+  </div>`;
+}
+
+async function pollVessels(){
+  try{
+    const d = await fetch('/api/vessels').then(r=>r.json());
+    if(d.status==='no_key'){
+      renderSeaNoKey();
+      document.getElementById('ais-pill').textContent='AIS: OFFLINE';
+      return;
+    }
+    vsData = d.vessels||[];
+    document.getElementById('ais-pill').className = d.ais_active ? 'pill p-green' : 'pill p-yellow';
+    document.getElementById('ais-pill').textContent = d.ais_active ? `AIS: LIVE (${vsData.length})` : 'AIS: CONN...';
+    document.getElementById('s-vs').textContent = vsData.length;
+
+    const cur = new Set(vsData.map(v=>v.mmsi));
+    Object.keys(vsMarkers).forEach(id=>{
+      if(!cur.has(id)){ LY.vs.removeLayer(vsMarkers[id]); delete vsMarkers[id]; }
+    });
+    vsData.forEach(v=>{
+      if(!v.lat||!v.lon) return;
+      if(vsMarkers[v.mmsi]){
+        vsMarkers[v.mmsi].setLatLng([v.lat,v.lon]);
+      } else {
+        const m = L.marker([v.lat,v.lon],{icon:vsIcon(v)}).bindPopup(vsPopup(v));
+        LY.vs.addLayer(m);
+        vsMarkers[v.mmsi]=m;
+      }
+    });
+    renderSeaTab(vsData);
+  } catch(e){ console.warn('AIS poll:',e); }
+}
+
+// ═══════════════════════════════════════════
+// RSS FEED
+// ═══════════════════════════════════════════
+let feedData = [];
+
+async function pollFeed(){
+  try{
+    const d = await fetch('/api/feed').then(r=>r.json());
+    feedData = d.items||[];
+    const hot = feedData.filter(i=>i.relevance>=3).length;
+    document.getElementById('feed-pill').textContent  = `FEEDS: ${feedData.length}`;
+    document.getElementById('s-hot').textContent = hot;
+    renderNewsTab(feedData);
+    renderTicker(feedData);
+  } catch(e){ console.warn('Feed poll:',e); }
+}
+
+async function pollEvents(){
+  try{
+    const d = await fetch('/api/events').then(r=>r.json());
+    renderLogTab(d.events||[]);
+  } catch(e){}
+}
+
+// ═══════════════════════════════════════════
+// MANUAL MARKERS
+// ═══════════════════════════════════════════
+const MK_CFG = {
+  carrier:  {sym:'&#9670;', col:'#00ff88', label:'CARRIER STRIKE GROUP'},
+  incident: {sym:'&#9888;', col:'#ff3a3a', label:'INCIDENT'},
+  friendly: {sym:'&#9650;', col:'#4a9eff', label:'FRIENDLY FORCES'},
+  hostile:  {sym:'&#9660;', col:'#ff3a3a', label:'HOSTILE'},
+  note:     {sym:'&#9675;', col:'#ffcc00', label:'INTEL NOTE'},
+};
+
+const mkMarkerObjs = {};
+
+function mkMarkerIcon(type){
+  const c = MK_CFG[type]||MK_CFG.note;
+  return L.divIcon({
+    html:`<div style="color:${c.col};font-size:16px;text-shadow:0 0 8px ${c.col};cursor:pointer">${c.sym}</div>`,
+    className:'',iconSize:[16,16],iconAnchor:[8,8]
+  });
+}
+
+async function loadMarkers(){
+  const d = await fetch('/api/markers').then(r=>r.json());
+  (d.markers||[]).forEach(addMarkerToMap);
+}
+
+function addMarkerToMap(mk){
+  const c = MK_CFG[mk.type]||MK_CFG.note;
+  const m = L.marker([mk.lat,mk.lon],{icon:mkMarkerIcon(mk.type)});
+  m.bindPopup(`<div style="min-width:160px">
+    <div class="lp-type" style="color:${c.col}">${c.label}</div>
+    <div class="lp-name">${mk.label}</div>
+    ${mk.note?`<div class="lp-detail">${mk.note}</div>`:''}
+    <div style="margin-top:8px">
+      <button class="btn btn-dim" style="font-size:9px;padding:2px 8px"
+        onclick="deleteMarker('${mk.id}')">REMOVE</button>
+    </div>
+  </div>`);
+  LY.mk.addLayer(m);
+  mkMarkerObjs[mk.id] = m;
+}
+
+async function deleteMarker(id){
+  await fetch(`/api/marker/${id}`,{method:'DELETE'});
+  if(mkMarkerObjs[id]){ LY.mk.removeLayer(mkMarkerObjs[id]); delete mkMarkerObjs[id]; }
+}
+
+let pendingLatLng = null;
+function openMarkerModal(latlng){
+  pendingLatLng = latlng;
+  if(latlng){
+    document.getElementById('mk-lat').value = latlng.lat.toFixed(4);
+    document.getElementById('mk-lon').value = latlng.lng.toFixed(4);
+  }
+  document.getElementById('marker-modal').style.display='block';
+}
+function closeMarkerModal(){ document.getElementById('marker-modal').style.display='none'; }
+
+async function saveMarker(){
+  const label = document.getElementById('mk-label').value.trim();
+  const type  = document.getElementById('mk-type').value;
+  const lat   = parseFloat(document.getElementById('mk-lat').value);
+  const lon   = parseFloat(document.getElementById('mk-lon').value);
+  const note  = document.getElementById('mk-note').value.trim();
+  if(!label||isNaN(lat)||isNaN(lon)){ alert('Label and coordinates required'); return; }
+  const resp = await fetch('/api/marker',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({label,type,lat,lon,note})}).then(r=>r.json());
+  addMarkerToMap({id:resp.id,label,type,lat,lon,note});
+  closeMarkerModal();
+  document.getElementById('mk-label').value='';
+  document.getElementById('mk-note').value='';
+  document.getElementById('mk-lat').value='';
+  document.getElementById('mk-lon').value='';
+}
+
+// ═══════════════════════════════════════════
+// UI RENDERERS
+// ═══════════════════════════════════════════
+function renderNewsTab(items){
+  const p = document.getElementById('pane-news');
+  p.innerHTML = items.slice(0,60).map(i=>{
+    const cls = i.relevance>=3?'hot':i.relevance>=1?'warm':'';
+    return `<div class="fi" onclick="window.open('${i.link}','_blank')">
+      <div class="fi-src ${i.priority}">${i.source}</div>
+      <div class="fi-title ${cls}">${i.title}</div>
+      <div class="fi-time">${fmtTime(i.published)}</div>
+    </div>`;
+  }).join('') || '<div style="padding:12px;color:var(--dim-text);font-size:11px">Loading feeds...</div>';
+}
+
+function renderAirTab(data){
+  const p = document.getElementById('pane-air');
+  const sorted = [...data].sort((a,b)=>((b.emergency?2:0)+(b.military?1:0))-((a.emergency?2:0)+(a.military?1:0)));
+  p.innerHTML = sorted.slice(0,120).map(ac=>`
+    <div class="row" onclick="map.setView([${ac.lat},${ac.lon}],9);Object.values(acMarkers['${ac.icao}']||{})[0]">
+      <div class="row-cs">${ac.callsign||ac.icao}</div>
+      <div class="row-type">${ac.type||'?'}</div>
+      <div class="row-alt">${Math.round((ac.alt||0)/100)/10}k</div>
+      ${ac.military?'<div class="row-mil">MIL</div>':''}
+      ${ac.emergency?'<div class="row-emrg">EMRG</div>':''}
+    </div>`).join('') || '<div style="padding:12px;color:var(--dim-text);font-size:11px">No aircraft in range</div>';
+}
+
+function renderSeaNoKey(){
+  document.getElementById('pane-sea').innerHTML=`
+    <div class="notice">
+      <b>AIS SHIP TRACKING OFFLINE</b><br><br>
+      Free key at <b>aisstream.io</b> (takes 2 min):<br><br>
+      <code>export AISSTREAM_KEY=your_key_here</code><br>
+      Then restart: <code>python app.py</code><br><br>
+      Covers Persian Gulf + Strait of Hormuz
+    </div>`;
+}
+
+function renderSeaTab(data){
+  const p = document.getElementById('pane-sea');
+  if(data.length===0 && p.querySelector('.notice')) return;
+  const sorted = [...data].sort((a,b)=>(b.military?1:0)-(a.military?1:0));
+  p.innerHTML = sorted.slice(0,150).map(v=>`
+    <div class="row" onclick="map.setView([${v.lat},${v.lon}],10)">
+      <div class="row-name">${v.name||v.mmsi}</div>
+      <div class="row-type">${(v.type||'?').substring(0,8)}</div>
+      <div class="row-alt">${v.speed||0}kt</div>
+      ${v.military?'<div class="row-nav">NAV</div>':''}
+    </div>`).join('') || '<div style="padding:12px;color:var(--dim-text);font-size:11px">Waiting for AIS data...</div>';
+}
+
+function renderLogTab(events){
+  const p = document.getElementById('pane-log');
+  p.innerHTML = events.map(e=>`
+    <div class="log-row">
+      <span class="log-ts">${e.time}</span>
+      <span class="log-${e.level||'info'}">${e.msg}</span>
+    </div>`).join('') || '<div style="padding:12px;color:var(--dim-text);font-size:11px">No events</div>';
+}
+
+function renderTicker(items){
+  const rel = items.filter(i=>i.relevance>0).slice(0,25);
+  const txt = rel.length
+    ? rel.map(i=>`[ ${i.source.toUpperCase()} ] ${i.title}`).join('  &#9632;  ')
+    : 'Monitoring 12 live feeds — Persian Gulf situation room active';
+  const el = document.getElementById('ticker-txt');
+  el.innerHTML = txt;
+  const dur = Math.max(40, txt.length * 0.11);
+  el.style.animationDuration = dur + 's';
+}
+
+// ═══════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════
+function switchTab(name, el){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.tabpane').forEach(p=>p.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById('pane-'+name).classList.add('on');
+}
+
+function fmtTime(s){
+  if(!s) return '';
+  try{ return new Date(s).toUTCString().replace(' GMT','Z'); } catch{ return s; }
+}
+
+let alertTimer = null;
+function showAlert(msg){
+  const el = document.getElementById('alert');
+  el.innerHTML = msg;
+  el.style.display='block';
+  if(alertTimer) clearTimeout(alertTimer);
+  alertTimer = setTimeout(()=>el.style.display='none', 15000);
+}
+
+function updateClock(){
+  const now = new Date();
+  document.getElementById('utc-clock').textContent =
+    now.toISOString().replace('T',' ').substring(0,19) + ' UTC';
+}
+
+// ═══════════════════════════════════════════
+// COUNTRY HIGHLIGHTS
+// ═══════════════════════════════════════════
+const COUNTRY_STYLES = {
+  iran:   {color:'#ff3a3a', fillColor:'#ff2200', fillOpacity:0.12, weight:1.5},
+  usa:    {color:'#4a9eff', fillColor:'#1155ff', fillOpacity:0.08, weight:1.5},
+  israel: {color:'#aaaaff', fillColor:'#6666ff', fillOpacity:0.15, weight:1.5},
+  saudi:  {color:'#44cc88', fillColor:'#228855', fillOpacity:0.10, weight:1.5},
+  iraq:   {color:'#ffaa00', fillColor:'#cc7700', fillOpacity:0.12, weight:1.5},
+  russia: {color:'#cc4444', fillColor:'#aa2222', fillOpacity:0.08, weight:1.5},
+  china:  {color:'#ff6666', fillColor:'#cc2222', fillOpacity:0.08, weight:1.5},
+};
+
+const countryLayers = {};
+const countryVisible = {};
+
+async function loadCountry(name){
+  if(countryLayers[name]) return;
+  try{
+    const geo = await fetch(`/api/country/${name}`).then(r=>r.json());
+    const style = COUNTRY_STYLES[name];
+    const layer = L.geoJSON(geo, {
+      style: () => ({...style, interactive:false}),
+    });
+    countryLayers[name] = layer;
+    if(countryVisible[name] !== false) layer.addTo(map);
+  } catch(e){ console.warn('Country load failed:', name, e); }
+}
+
+function toggleCountry(name){
+  const btn = document.getElementById('cc-'+name);
+  if(countryLayers[name] && map.hasLayer(countryLayers[name])){
+    map.removeLayer(countryLayers[name]);
+    countryVisible[name] = false;
+    btn.classList.add('off');
+  } else {
+    countryVisible[name] = true;
+    btn.classList.remove('off');
+    if(countryLayers[name]) countryLayers[name].addTo(map);
+    else loadCountry(name);
+  }
+}
+
+// ═══════════════════════════════════════════
+// NASA FIRMS — THERMAL ANOMALY MARKERS
+// ═══════════════════════════════════════════
+const fireMarkers = {};
+
+function fireIcon(f){
+  const cols  = {critical:'#ff0000',high:'#ff4400',moderate:'#ff8800',low:'#ffbb00'};
+  const sizes = {critical:16, high:13, moderate:11, low:9};
+  const col  = cols[f.level]  || '#ffbb00';
+  const sz   = sizes[f.level] || 9;
+  return L.divIcon({
+    html:`<div style="width:${sz}px;height:${sz}px;background:${col};border-radius:50%;box-shadow:0 0 ${sz}px ${col};opacity:0.85;cursor:pointer"></div>`,
+    className:'',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2],
+  });
+}
+
+async function pollFIRMS(){
+  try{
+    const d = await fetch('/api/firms').then(r=>r.json());
+    if(d.status === 'no_key'){
+      // Show notice once in log
+      return;
+    }
+    const fires = d.fires || [];
+
+    // Clear old
+    LY.fire.clearLayers();
+
+    fires.forEach(f=>{
+      const m = L.marker([f.lat,f.lon],{icon:fireIcon(f)});
+      const dt = `${f.acq_date} ${f.acq_time}UTC`;
+      m.bindPopup(`<div style="min-width:180px">
+        <div class="lp-type" style="color:${f.level==='critical'?'#ff0000':f.level==='high'?'#ff4400':'#ff8800'}">
+          THERMAL ANOMALY — ${f.level.toUpperCase()}
+        </div>
+        <div class="lp-name">${f.area}</div>
+        <div class="lp-detail">
+          FRP: <b>${f.frp.toFixed(0)} MW</b> (fire radiative power)<br>
+          Brightness: ${f.bright.toFixed(0)}K<br>
+          Confidence: ${f.conf}<br>
+          Detected: ${dt}<br>
+          <span style="color:#ff8800;font-size:9px">
+            ${f.frp>500?'&#9888; MAJOR ANOMALY — possible strike/explosion':
+              f.frp>100?'Significant heat source — industrial or fire':
+              'Low-level thermal — possible activity'}
+          </span>
+        </div>
+        <div style="margin-top:5px;font-size:9px;color:#446655">Source: NASA FIRMS VIIRS NOAA-20 NRT</div>
+      </div>`);
+      LY.fire.addLayer(m);
+    });
+
+    const critical = fires.filter(f=>f.level==='critical');
+    if(critical.length > 0){
+      showAlert(`&#128293; FIRMS: ${critical.length} MAJOR thermal anomalies detected — largest ${critical[0].frp.toFixed(0)}MW (${critical[0].area})`);
+    }
+  } catch(e){ console.warn('FIRMS poll:',e); }
+}
+
+// ═══════════════════════════════════════════
+// POLYPULSE — POLYMARKET BILATERAL THREATS
+// ═══════════════════════════════════════════
+async function pollPolymarket(){
+  try{
+    const d = await fetch('/api/polymarket').then(r=>r.json());
+    const markets = d.markets || [];
+    const grid = document.getElementById('poly-grid');
+    grid.innerHTML = markets.map(m => `
+      <div class="pp-card" onclick="window.open('${m.url}','_blank')">
+        <div class="pp-pair">${m.pair}</div>
+        <div class="pp-label">${m.label}</div>
+        <div class="pp-bar-wrap"><div class="pp-bar ${m.level}" style="width:${m.pct||0}%"></div></div>
+        <div class="pp-pct ${m.level}">${m.pct !== null ? m.pct+'%' : 'NO DATA'} — ${m.level.toUpperCase()}</div>
+      </div>`).join('');
+  } catch(e){ console.warn('Polymarket poll:',e); }
+}
+
+// Boot: load Iran + USA highlighted by default
+loadCountry('iran');
+loadCountry('usa');
+loadCountry('china');
+countryVisible['iran']  = true;
+countryVisible['usa']   = true;
+countryVisible['china'] = true;
+document.getElementById('cc-china').classList.remove('off');
+
+// ═══════════════════════════════════════════
+// PIZZA INDEX
+// ═══════════════════════════════════════════
+const LEVEL_LABELS = {
+  quiet:'QUIET', normal:'NORMAL', elevated:'ELEVATED', critical:'CRITICAL', unknown:'NO DATA'
+};
+
+async function pollPizza(){
+  try{
+    const d = await fetch('/api/pizza').then(r=>r.json());
+    renderPizzaTab(d);
+
+    // Update topbar pill
+    const pill = document.getElementById('pizza-pill');
+    const cols = {normal:'var(--green)',active:'var(--yellow)',elevated:'var(--orange)',critical:'var(--red)'};
+    pill.textContent = `\u{1F355} PIZZA: ${(d.overall||'?').toUpperCase()} ${d.dc_score}/100`;
+    pill.style.color       = cols[d.overall] || 'var(--green)';
+    pill.style.borderColor = cols[d.overall] || 'var(--green)';
+
+    if(d.overall === 'critical' || d.overall === 'elevated'){
+      showAlert(`\u{1F355} PIZZA INDEX: DC activity ${d.overall.toUpperCase()} — score ${d.dc_score}/100 — triggers: ${(d.triggers||[]).join(', ')}`);
+    }
+  } catch(e){ console.warn('Pizza poll:',e); }
+}
+
+function renderPizzaTab(d){
+  const p = document.getElementById('pane-pizza');
+
+  const locHTML = (d.locations||[]).map(loc => {
+    const pct = loc.busyness !== null ? loc.busyness : 0;
+    const lv  = loc.level || 'unknown';
+    return `<div class="pz-loc">
+      <div class="pz-name">${loc.name}</div>
+      <div class="pz-note">${loc.note}</div>
+      <div class="pz-bar-wrap">
+        <div class="pz-bar ${lv}" style="width:${loc.busyness!==null ? pct : 100}%"></div>
+      </div>
+      <div class="pz-label ${lv}">
+        ${loc.busyness !== null ? `${pct}% busy — ${LEVEL_LABELS[lv]}` : 'Live data unavailable'}
+      </div>
+    </div>`;
+  }).join('');
+
+  const trigHTML = d.triggers && d.triggers.length
+    ? `<div class="pizza-triggers">SIGNALS: ${d.triggers.map(t=>`"${t}"`).join(' · ')}</div>`
+    : '';
+
+  p.innerHTML = `
+    <div class="pizza-header">
+      <div class="pizza-title">&#127829; PIZZA INDEX — DC ACTIVITY MONITOR</div>
+      <div class="pizza-overall ${d.overall||'normal'}">${(d.overall||'NORMAL').toUpperCase()}</div>
+      <div class="pizza-score">RSS activity score: ${d.dc_score||0}/100</div>
+      ${trigHTML}
+    </div>
+    ${locHTML}
+    <div class="pz-explain">
+      <b>DC score</b> from RSS keywords: "situation room", "hegseth", "joint chiefs", "military strike" etc.<br>
+      Last updated: ${d.ts ? new Date(d.ts).toUTCString() : 'pending'}
+    </div>
+    <div style="padding:8px 12px 4px;font-size:9px;letter-spacing:2px;color:#ff6600;border-top:1px solid rgba(255,102,0,0.2);margin-top:8px">
+      POLYPULSE — BILATERAL THREAT MONITOR
+    </div>
+    <div id="poly-grid" style="padding:6px 10px;display:grid;grid-template-columns:1fr 1fr;gap:4px"></div>
+    <div style="padding:6px 12px 4px;font-size:9px;letter-spacing:2px;color:#ff6600;border-top:1px solid rgba(255,102,0,0.2);margin-top:4px">
+      PIZZINT.WATCH — DOUGHCON LIVE
+    </div>
+    <iframe
+      src="https://www.pizzint.watch/"
+      style="width:100%;height:500px;border:none;background:#070c12;"
+      loading="lazy"
+      title="PizzINT Pentagon Pizza Index"
+    ></iframe>`;
+}
+
+// ═══════════════════════════════════════════
+// MAIN LOOP
+// ═══════════════════════════════════════════
+updateClock();
+setInterval(updateClock, 1000);
+
+// Boot sequence
+(async()=>{
+  await loadMarkers();
+  await pollFeed();
+  await pollAircraft();
+  await pollVessels();
+  await pollPizza();
+  await pollPolymarket();
+  pollFIRMS();
+  pollEvents();
+})();
+
+// Recurring polls
+setInterval(pollAircraft,  10000);   // 10s — ADS-B
+setInterval(pollVessels,   30000);   // 30s — AIS
+setInterval(pollFeed,     120000);   // 2min — RSS
+setInterval(pollEvents,    15000);   // 15s — event log
+setInterval(pollPizza,    180000);   // 3min — pizza index
+setInterval(pollPolymarket,300000); // 5min
+setInterval(pollFIRMS,     600000); // 10min — FIRMS thermal — polymarket threats
+</script>
+</body>
+</html>
