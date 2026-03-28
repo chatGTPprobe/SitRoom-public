@@ -645,8 +645,12 @@ function toggleLayer(id){
 }
 
 // Click map to set marker coords
-// ── PROBE MODE ──
-let probeActive = false;
+// ── SAT SCAN (drag-to-select) ──
+let probeActive  = false;
+let probeDrawing = false;
+let probeStartLL = null;
+let probeRectLayer = null;
+
 function toggleProbeMode(){
   probeActive = !probeActive;
   const mapEl  = document.getElementById('map');
@@ -656,36 +660,74 @@ function toggleProbeMode(){
   if(probeActive){
     mapEl.classList.add('probe-active');
     btn.classList.remove('off');
-    btn.textContent = '⊗ SAT SCAN ACTIVE';
     if(pBtn) { pBtn.textContent = '⊗ DEACTIVATE SAT SCAN'; pBtn.style.borderColor='#ff4444'; pBtn.style.color='#ff4444'; }
-    if(status) status.textContent = 'Click any point on the map to analyse...';
+    if(status) status.textContent = 'Click and drag to select an area to scan.';
     switchTab('probe', document.getElementById('probe-tab'));
   } else {
     mapEl.classList.remove('probe-active');
     btn.classList.add('off');
-    btn.textContent = 'SAT SCAN';
-    if(pBtn) { pBtn.textContent = 'ACTIVATE SAT SCAN'; }
+    map.dragging.enable();
+    probeDrawing = false;
+    if(probeRectLayer){ map.removeLayer(probeRectLayer); probeRectLayer = null; }
+    if(pBtn) { pBtn.textContent = 'ACTIVATE SAT SCAN'; pBtn.style.borderColor='#44dd88'; pBtn.style.color='#44dd88'; }
     if(status) status.textContent = '';
   }
 }
 
-async function runProbe(lat, lon){
+// Drag-select handlers
+map.on('mousedown', function(e){
+  if(!probeActive) return;
+  L.DomEvent.stopPropagation(e);
+  probeDrawing = true;
+  probeStartLL = e.latlng;
+  map.dragging.disable();
+});
+map.on('mousemove', function(e){
+  if(!probeActive || !probeDrawing || !probeStartLL) return;
+  if(probeRectLayer) map.removeLayer(probeRectLayer);
+  probeRectLayer = L.rectangle(L.latLngBounds(probeStartLL, e.latlng), {
+    color:'#44dd88', weight:1.5, fillColor:'#44dd88', fillOpacity:0.08, dashArray:'5,4', interactive:false
+  }).addTo(map);
+});
+map.on('mouseup', function(e){
+  if(!probeActive || !probeDrawing) return;
+  probeDrawing = false;
+  map.dragging.enable();
+
+  const bounds = L.latLngBounds(probeStartLL, e.latlng);
+  const sw = bounds.getSouthWest(), ne = bounds.getNorthEast();
+  const center = bounds.getCenter();
+  const minSpan = 0.005;
+
+  if(Math.abs(ne.lat - sw.lat) < minSpan && Math.abs(ne.lng - sw.lng) < minSpan){
+    // Tiny drag / accidental click — use small fixed box
+    const d = 0.02;
+    runProbe(center.lat, center.lng, center.lat-d, center.lng-d, center.lat+d, center.lng+d);
+  } else {
+    runProbe(center.lat, center.lng, sw.lat, sw.lng, ne.lat, ne.lng);
+  }
+});
+
+async function runProbe(lat, lon, south, west, north, east){
   const zoom   = map.getZoom();
   const status = document.getElementById('probe-status');
   const results= document.getElementById('probe-results');
-  if(status) status.textContent = `Fetching imagery + querying Claude... (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+  const spanLat = (north - south).toFixed(3), spanLon = (east - west).toFixed(3);
+  if(status) status.textContent = `Fetching imagery... ${lat.toFixed(4)}N ${lon.toFixed(4)}E`;
 
-  // Temp loading card
+  // Style rect as "scanning" while waiting
+  if(probeRectLayer) probeRectLayer.setStyle({color:'#ffaa00', fillColor:'#ffaa00', dashArray:'3,3'});
+
   const loadCard = document.createElement('div');
   loadCard.className = 'probe-card';
-  loadCard.innerHTML = `<div class="probe-coords">&#128269; ${lat.toFixed(5)}N, ${lon.toFixed(5)}E  [zoom ${zoom}]</div><div class="probe-text" style="color:#445544">Analysing satellite imagery...</div>`;
+  loadCard.innerHTML = `<div class="probe-coords">&#128269; ${lat.toFixed(5)}N, ${lon.toFixed(5)}E &nbsp;[${spanLat}° × ${spanLon}°]</div><div class="probe-text" style="color:#445544">Analysing satellite imagery...</div>`;
   results.insertBefore(loadCard, results.firstChild);
 
   try {
     const r = await fetch('/api/probe', {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({lat, lon, zoom})
+      body: JSON.stringify({lat, lon, zoom, south, west, north, east})
     });
     const d = await r.json();
     if(d.error){
@@ -700,7 +742,10 @@ async function runProbe(lat, lon){
     loadCard.querySelector('.probe-text').textContent = '⚠ Request failed: ' + e;
     loadCard.querySelector('.probe-text').style.color = '#ff4444';
   }
-  if(status) status.textContent = 'Ready — click map for another probe.';
+
+  // Clear selection rectangle when done
+  if(probeRectLayer){ map.removeLayer(probeRectLayer); probeRectLayer = null; }
+  if(status) status.textContent = 'Ready — drag another area to scan.';
 }
 
 // ── WINDY PANEL (iframe embed — no tile key needed) ──
@@ -943,10 +988,6 @@ function toggleBuoyCams(){
 }
 
 map.on('click', e => {
-  if(probeActive){
-    runProbe(e.latlng.lat, e.latlng.lng);
-    return;
-  }
   const m = document.getElementById('marker-modal');
   if(m.style.display === 'block'){
     document.getElementById('mk-lat').value = e.latlng.lat.toFixed(4);

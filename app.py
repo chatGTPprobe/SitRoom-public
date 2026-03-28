@@ -862,15 +862,30 @@ def probe_location():
     lon   = float(data['lon'])
     zoom  = int(data.get('zoom', 14))
 
-    # Scale bbox to zoom — narrower at high zoom, wider at low
-    delta = max(0.004, min(0.5, 360.0 / (2 ** zoom) * 1.2))
-    west, east  = lon - delta, lon + delta
-    south, north = lat - delta, lat + delta
+    # Use explicit bbox from drag-select if provided, else compute from zoom
+    if all(k in data for k in ('west', 'east', 'south', 'north')):
+        west  = float(data['west'])
+        east  = float(data['east'])
+        south = float(data['south'])
+        north = float(data['north'])
+    else:
+        delta = max(0.004, min(0.5, 360.0 / (2 ** zoom) * 1.2))
+        west, east   = lon - delta, lon + delta
+        south, north = lat - delta, lat + delta
+
+    # Scale image dimensions to bbox aspect ratio (max 1200px on longest side)
+    lat_span = max(north - south, 0.0001)
+    lon_span = max(east  - west,  0.0001)
+    aspect   = lon_span / lat_span
+    if aspect >= 1:
+        img_w, img_h = 1200, max(400, int(1200 / aspect))
+    else:
+        img_w, img_h = max(400, int(1200 * aspect)), 1200
 
     # Fetch Esri World Imagery static export — no key required
     img_url = (
         f"https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/export"
-        f"?bbox={west},{south},{east},{north}&bboxSR=4326&size=800,800&format=png32&f=image"
+        f"?bbox={west},{south},{east},{north}&bboxSR=4326&size={img_w},{img_h}&format=png32&f=image"
     )
     try:
         r = requests.get(img_url, timeout=20, headers={'User-Agent': 'SitRoom/1.0'})
