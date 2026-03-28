@@ -882,14 +882,23 @@ def probe_location():
         west, east   = lon - delta, lon + delta
         south, north = lat - delta, lat + delta
 
-    # Scale image dimensions to bbox aspect ratio (max 1200px on longest side)
-    lat_span = max(north - south, 0.0001)
-    lon_span = max(east  - west,  0.0001)
-    aspect   = lon_span / lat_span
+    # Enforce minimum bbox — Esri export 500s below ~0.003° span
+    MIN_SPAN = 0.003
+    lat_span = north - south
+    lon_span = east  - west
+    if lat_span < MIN_SPAN:
+        pad = (MIN_SPAN - lat_span) / 2
+        south -= pad; north += pad; lat_span = MIN_SPAN
+    if lon_span < MIN_SPAN:
+        pad = (MIN_SPAN - lon_span) / 2
+        west  -= pad; east  += pad; lon_span = MIN_SPAN
+
+    # Scale image size to aspect ratio — cap at 1024px to avoid Esri timeouts
+    aspect = lon_span / lat_span
     if aspect >= 1:
-        img_w, img_h = 1200, max(400, int(1200 / aspect))
+        img_w, img_h = 1024, max(256, int(1024 / aspect))
     else:
-        img_w, img_h = max(400, int(1200 * aspect)), 1200
+        img_w, img_h = max(256, int(1024 * aspect)), 1024
 
     # Fetch Esri World Imagery static export — no key required
     img_url = (
@@ -897,9 +906,9 @@ def probe_location():
         f"?bbox={west},{south},{east},{north}&bboxSR=4326&size={img_w},{img_h}&format=png32&f=image"
     )
     try:
-        r = requests.get(img_url, timeout=20, headers={'User-Agent': 'SitRoom/1.0'})
+        r = requests.get(img_url, timeout=25, headers={'User-Agent': 'SitRoom/1.0'})
         if r.status_code != 200 or len(r.content) < 1000:
-            return jsonify({'error': f'Esri imagery fetch failed ({r.status_code})'}), 502
+            return jsonify({'error': f'Esri imagery fetch failed ({r.status_code}) — try a slightly larger selection area'}), 502
     except Exception as e:
         return jsonify({'error': f'Image fetch error: {e}'}), 502
 
