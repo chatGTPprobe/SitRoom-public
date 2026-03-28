@@ -135,12 +135,12 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 /* ── MAP OVERLAYS ── */
 #map-controls{
   position:absolute;top:8px;left:8px;z-index:500;
-  display:flex;flex-direction:column;gap:3px;
+  display:flex;flex-direction:column;gap:3px;align-items:flex-start;
 }
 .mctrl{
   padding:4px 9px;font-size:10px;letter-spacing:1px;cursor:pointer;
   border:1px solid;background:rgba(7,12,18,0.88);transition:opacity 0.2s;
-  user-select:none;
+  user-select:none;white-space:nowrap;box-sizing:border-box;width:110px;text-align:center;
 }
 .mctrl-ac{border-color:var(--yellow);color:var(--yellow)}
 .mctrl-vs{border-color:var(--blue);  color:var(--blue)}
@@ -330,7 +330,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
     <div class="mctrl" id="mc-cv"  style="border-color:#00ffff;color:#00ffff" onclick="toggleLayer('cv')">&#9758; CARRIERS</div>
     <div class="mctrl" id="mc-oil" style="border-color:#ff6600;color:#ff6600" onclick="toggleLayer('oil')">&#9632; OIL INFRA</div>
     <div class="mctrl off" id="mc-satbase" style="border-color:#44dd88;color:#44dd88" onclick="toggleSatBase()">SATELLITE</div>
-    <div class="mctrl off" id="mc-windy"   style="border-color:#446688;color:#446688" onclick="toggleWindy()">WINDY OFF</div>
+
     <div class="mctrl" id="mc-fire"    style="border-color:#ff2200;color:#ff2200" onclick="toggleLayer('fire')">&#9679; THERMAL</div>
     <div class="mctrl" id="mc-seismic" style="border-color:#ffaa00;color:#ffaa00" onclick="toggleLayer('seismic')">&#9650; SEISMIC</div>
     <div class="mctrl" id="mc-sigpkg"  style="border-color:#ff8800;color:#ff8800" onclick="toggleLayer('sigpkg')">&#9671; SIGACT PKG</div>
@@ -403,7 +403,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 
 <!-- WINDY OVERLAY -->
 <!-- Base layer picker panel -->
-<div id="base-layer-panel" style="display:none;position:absolute;top:8px;left:158px;width:240px;z-index:950;background:rgba(7,12,18,0.95);border:1px solid #224433;pointer-events:all">
+<div id="base-layer-panel" style="display:none;position:absolute;top:8px;left:254px;width:240px;z-index:950;background:rgba(7,12,18,0.95);border:1px solid #224433;pointer-events:all">
   <div style="padding:5px 8px;border-bottom:1px solid #1a2a1a;color:#446644;font-size:9px;font-family:monospace;letter-spacing:1px">MAP LAYERS</div>
   <div style="padding:5px 8px;border-bottom:1px solid #1a2a1a">
     <div style="color:#335533;font-size:9px;font-family:monospace;margin-bottom:4px">BASE</div>
@@ -563,7 +563,7 @@ function setBaseLayer(id){
   });
   const btn = document.getElementById('mc-satbase');
   btn.classList.toggle('off', id === 'tactical');
-  btn.textContent = id === 'tactical' ? 'SATELLITE' : BASE_LAYER_DEFS.find(d=>d.id===id)?.label||id;
+  // button text stays "SATELLITE" always — no resize
 }
 
 // Build layer panel
@@ -735,7 +735,6 @@ function setWindyOverlay(ov){
 function toggleWindy(){
   windyOn = !windyOn;
   const panel = document.getElementById('windy-panel');
-  const btn   = document.getElementById('mc-windy');
   if(windyOn){
     panel.style.display = 'flex';
     document.getElementById('windy-frame').src = buildWindyUrl(windyOverlay);
@@ -744,11 +743,9 @@ function toggleWindy(){
       const on = b.dataset.ov === windyOverlay;
       b.style.opacity=on?'1':'0.35'; b.style.borderColor=on?'#44aaff':'#224466'; b.style.color=on?'#88ccff':'#446688';
     });
-    btn.classList.remove('off'); btn.textContent='WINDY ON';
   } else {
     panel.style.display = 'none';
     document.getElementById('windy-frame').src = '';
-    btn.classList.add('off'); btn.textContent='WINDY OFF';
     // reset all overlay buttons, highlight OFF
     document.querySelectorAll('.windy-lyr-btn2').forEach(b=>{
       const isOff = b.dataset.ov === '';
@@ -785,8 +782,9 @@ map.on('contextmenu', async e => {
 });
 
 // ── CCTV — auto-load cameras as map markers ──
-LY.cctv = L.layerGroup().addTo(map);
-LV.cctv = true;
+const CCTV_MIN_ZOOM = 8;   // only show cams when zoomed in to city level
+LY.cctv = L.layerGroup();   // NOT added to map — off by default
+LV.cctv = false;
 const cctvIcon = L.divIcon({className:'', html:'<div style="width:10px;height:10px;background:#ff88cc;border:2px solid #fff;border-radius:50%;box-shadow:0 0 6px #ff88ccaa"></div>', iconSize:[10,10], iconAnchor:[5,5]});
 let cctvMarkers   = {};   // id → marker
 let cctvFetching  = false;
@@ -794,6 +792,7 @@ let cctvLastFetch = {lat:null, lon:null};
 
 async function fetchCctvMarkers(){
   if(cctvFetching || !LV.cctv) return;
+  if(map.getZoom() < CCTV_MIN_ZOOM) return;   // too zoomed out
   const c = map.getCenter();
   // Skip if barely moved
   if(cctvLastFetch.lat && Math.abs(c.lat - cctvLastFetch.lat) < 1.5 && Math.abs(c.lng - cctvLastFetch.lon) < 1.5) return;
@@ -830,16 +829,23 @@ async function fetchCctvMarkers(){
 function toggleCctvMode(){
   LV.cctv = !LV.cctv;
   const btn = document.getElementById('mc-cctv');
-  if(LV.cctv){ LY.cctv.addTo(map); btn.classList.remove('off'); fetchCctvMarkers(); }
+  if(LV.cctv){ if(map.getZoom() >= CCTV_MIN_ZOOM) LY.cctv.addTo(map); btn.classList.remove('off'); fetchCctvMarkers(); }
   else        { map.removeLayer(LY.cctv); btn.classList.add('off'); }
 }
 
-// Auto-fetch on map move (debounced)
+// Auto-fetch on map move when CCTV is active (debounced)
 let cctvMoveTimer = null;
-map.on('moveend', ()=>{ clearTimeout(cctvMoveTimer); cctvMoveTimer = setTimeout(fetchCctvMarkers, 800); });
-
-// Initial load after short delay
-setTimeout(fetchCctvMarkers, 5000);
+map.on('moveend', ()=>{
+  if(!LV.cctv) return;
+  if(map.getZoom() < CCTV_MIN_ZOOM){
+    // zoomed out — hide cams without disabling the toggle
+    if(map.hasLayer(LY.cctv)) map.removeLayer(LY.cctv);
+  } else {
+    if(!map.hasLayer(LY.cctv)) LY.cctv.addTo(map);
+    clearTimeout(cctvMoveTimer);
+    cctvMoveTimer = setTimeout(fetchCctvMarkers, 800);
+  }
+});
 
 // ── NDBC BUOY CAMS ──
 LY.buoy = L.layerGroup();   // off by default
@@ -903,7 +909,7 @@ async function loadBuoyCams(){
       LY.buoy.addLayer(m);
     });
 
-    document.getElementById('mc-buoy').textContent = `BUOY CAMS (${camRes.buoys.length})`;
+    // button text stays static — no resize
 
   } catch(e) { console.error('Buoy cam load failed:', e); }
 }
