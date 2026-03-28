@@ -1400,19 +1400,33 @@ function _boundsParams(pad){
 
 // ── Cycle through military aircraft ──
 let _milCycleIdx = 0;
-function cycleMilitary(){
-  const milAc = acData.filter(a => a.mil);
-  if(!milAc.length){ showAlert('No military aircraft currently tracked.'); return; }
+let _milPingLayer = null;
+async function cycleMilitary(){
+  // Fetch across both theaters — not just current viewport
+  const d = await fetch('/api/aircraft?swlat=-10&swlon=0&nelat=55&nelon=180&pad=0').then(r=>r.json());
+  const milAc = (d.aircraft||[]).filter(a => a.mil);
+  if(!milAc.length){ return; }
   _milCycleIdx = _milCycleIdx % milAc.length;
   const ac = milAc[_milCycleIdx];
   _milCycleIdx++;
-  map.setView([ac.lat, ac.lon], Math.max(map.getZoom(), 10), {animate:true});
+
+  // Zoom in hard so it's unmissable
+  map.setView([ac.lat, ac.lon], 13, {animate:true});
+
+  // Drop a bright pulsing bullseye ring at the aircraft
+  if(_milPingLayer) map.removeLayer(_milPingLayer);
+  _milPingLayer = L.layerGroup([
+    L.circleMarker([ac.lat, ac.lon], {radius:40, color:'#ff0000', weight:3, fillOpacity:0, opacity:1, interactive:false}),
+    L.circleMarker([ac.lat, ac.lon], {radius:22, color:'#ffff00', weight:2, fillOpacity:0, opacity:1, interactive:false}),
+    L.circleMarker([ac.lat, ac.lon], {radius:8,  color:'#ff0000', weight:0, fillColor:'#ff0000', fillOpacity:0.9, interactive:false}),
+  ]).addTo(map);
+
+  // Open popup
   const marker = acMarkers[ac.icao];
-  if(marker) setTimeout(()=> marker.openPopup(), 400);
-  // Flash the stat block
-  const el = document.getElementById('mstat-mil');
-  el.style.borderColor = 'rgba(255,58,58,0.9)';
-  setTimeout(()=>{ el.style.borderColor = ''; }, 600);
+  if(marker) setTimeout(()=> marker.openPopup(), 500);
+
+  // Remove bullseye after 4s
+  setTimeout(()=>{ if(_milPingLayer){ map.removeLayer(_milPingLayer); _milPingLayer = null; } }, 4000);
 }
 
 async function pollAircraft(){

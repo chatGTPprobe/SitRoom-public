@@ -7,6 +7,7 @@ All data from 100% public sources.
   RSS            : 12 public feeds, no key
 """
 import os
+import re
 import json
 import math
 import time
@@ -76,6 +77,10 @@ RSS_FEEDS = [
     {"name": "Breaking Defense","url": "https://breakingdefense.com/feed/",                                                                       "priority": "medium"},
     {"name": "ISW",             "url": "https://www.understandingwar.org/feeds/all",                                                              "priority": "medium"},
     {"name": "NYT Mid East",    "url": "https://rss.nytimes.com/services/xml/rss/nyt/MiddleEast.xml",                                             "priority": "low"},
+    {"name": "Breaking911",     "url": "https://breaking911.com/feed/",                                                                           "priority": "high"},
+    {"name": "Reddit WorldNews","url": "https://www.reddit.com/r/worldnews/.rss",                                                                 "priority": "medium"},
+    {"name": "Reddit Geopolit", "url": "https://www.reddit.com/r/geopolitics/.rss",                                                              "priority": "medium"},
+    {"name": "Reddit CredDef",  "url": "https://www.reddit.com/r/CredibleDefense/.rss",                                                          "priority": "medium"},
 ]
 
 KEYWORDS = [
@@ -1624,6 +1629,134 @@ def api_sigact():
 # ──────────────────────────────────────────────
 # STARTUP
 # ──────────────────────────────────────────────
+# ──────────────────────────────────────────────
+# PIKUD HAOREF — Israel Home Front Command real-time missile alerts
+# Polls every 8 seconds — no key required
+# ──────────────────────────────────────────────
+_oref_seen = set()
+_oref_headers = {
+    'Referer': 'https://www.oref.org.il/',
+    'X-Requested-With': 'XMLHttpRequest',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+}
+
+def _oref_poller():
+    # Also seed from recent history so we don't re-alert on startup
+    try:
+        h = requests.get(
+            'https://www.oref.org.il/Shared/Ajax/GetAlarmsHistory.aspx?lang=en&mode=1',
+            headers=_oref_headers, timeout=8)
+        if h.ok:
+            for row in (h.json() or []):
+                _oref_seen.add(str(row.get('alertDate','') + row.get('data','')))
+    except Exception:
+        pass
+
+    while True:
+        try:
+            r = requests.get(
+                'https://www.oref.org.il/WarningMessages/alert/alerts.json',
+                headers=_oref_headers, timeout=6)
+            if r.ok and r.text.strip() and r.text.strip() not in ('null', '[]', '{}'):
+                data = r.json()
+                if isinstance(data, dict) and data.get('data'):
+                    uid = str(data.get('id', '')) + str(data.get('data', ''))
+                    if uid not in _oref_seen:
+                        _oref_seen.add(uid)
+                        title  = data.get('title', 'Missile/Rocket Alert')
+                        areas  = ', '.join(data.get('data', [])[:10])
+                        cat    = data.get('cat', '')
+                        add_event(f"🚨 PIKUD HAOREF [{cat}] {title} — {areas}", 'alert')
+                        item = {
+                            'source':    'Pikud HaOref',
+                            'priority':  'high',
+                            'title':     f"⚠ ACTIVE ALERT: {title}",
+                            'summary':   f"Threat category: {cat} | Areas: {areas}",
+                            'link':      'https://www.oref.org.il',
+                            'published': datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S +0000'),
+                            'relevance': 10,
+                            '_ts':       time.time(),
+                        }
+                        with cache_lock:
+                            cache['feed']['data'].insert(0, item)
+        except Exception:
+            pass
+        time.sleep(8)
+
+
+# ──────────────────────────────────────────────
+# TELEGRAM OSINT CHANNEL SCRAPER
+# Scrapes public t.me/s/ pages — no token required
+# ──────────────────────────────────────────────
+TELEGRAM_CHANNELS = [
+    {'name': 'OSINTdefender',        'label': 'OSINT Defender'},
+    {'name': 'sentdefender',         'label': 'Sentinel Defense'},
+    {'name': 'MiddleEastSpectator',  'label': 'ME Spectator'},
+    {'name': 'warmonitor',           'label': 'War Monitor'},
+    {'name': 'IntelSlavaZ',          'label': 'Intel Slava'},
+]
+_tg_seen   = set()
+_tg_ua     = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36'
+_HOT_WORDS = {'missile','rocket','strike','attack','intercept','explosion','killed','airstrike',
+              'houthi','launched','ballistic','drone','warship','artillery','offensive','invasion'}
+
+def _scrape_tg(ch):
+    try:
+        r = requests.get(f"https://t.me/s/{ch['name']}", timeout=12,
+                         headers={'User-Agent': _tg_ua})
+        if not r.ok:
+            return []
+        # Extract message id + raw HTML blocks
+        blocks = re.findall(
+            r'data-post="[^/]+/(\d+)".*?'
+            r'tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>',
+            r.text, re.DOTALL)
+        items = []
+        for msg_id, html in blocks[-15:]:
+            uid = f"{ch['name']}_{msg_id}"
+            if uid in _tg_seen:
+                continue
+            text = re.sub(r'<[^>]+>', ' ', html)
+            text = re.sub(r'\s+', ' ', text).strip()
+            if len(text) < 25:
+                continue
+            tl = text.lower()
+            if not any(kw in tl for kw in KEYWORDS):
+                continue
+            _tg_seen.add(uid)
+            hot = bool(_HOT_WORDS & set(tl.split()))
+            items.append({
+                'source':    f"TG/{ch['label']}",
+                'priority':  'high' if hot else 'medium',
+                'title':     text[:140],
+                'summary':   text[:600],
+                'link':      f"https://t.me/{ch['name']}/{msg_id}",
+                'published': datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S +0000'),
+                'relevance': 8 if hot else 4,
+                '_ts':       time.time(),
+            })
+        return items
+    except Exception:
+        return []
+
+def _telegram_poller():
+    time.sleep(30)  # Let other pollers start first
+    while True:
+        new_items = []
+        for ch in TELEGRAM_CHANNELS:
+            items = _scrape_tg(ch)
+            new_items.extend(items)
+            time.sleep(3)  # Polite gap between channels
+        if new_items:
+            with cache_lock:
+                for item in reversed(new_items):
+                    cache['feed']['data'].insert(0, item)
+            for item in new_items:
+                if item['relevance'] >= 8:
+                    add_event(f"TG ALERT [{item['source']}]: {item['title'][:80]}", 'intel')
+        time.sleep(300)  # Re-scrape every 5 minutes
+
+
 def _startup():
     add_event("Situation room online — OSINT monitoring active")
     add_event(f"ADS-B: covering {RADIUS_NM}nm radius around Persian Gulf (api.adsb.lol)")
@@ -1635,6 +1768,8 @@ def _startup():
     threading.Thread(target=_firms_poller,    daemon=True, name='firms').start()
     threading.Thread(target=_buoy_wave_poller,daemon=True, name='buoywave').start()
     threading.Thread(target=_seismic_poller,  daemon=True, name='seismic').start()
+    threading.Thread(target=_oref_poller,     daemon=True, name='oref').start()
+    threading.Thread(target=_telegram_poller, daemon=True, name='telegram').start()
     _start_ais()
     print("\n" + "="*58)
     print("  PERSIAN GULF SITUATION ROOM")
@@ -1644,6 +1779,8 @@ def _startup():
     ais_stat = "LIVE" if AISSTREAM_KEY else "INACTIVE — export AISSTREAM_KEY=<key>"
     print(f"  AIS Ships  →  {ais_stat}")
     print(f"  RSS Feeds  →  {len(RSS_FEEDS)} sources, refreshing every 2 min")
+    print(f"  Pikud HaOref → LIVE missile alerts (8s polling)")
+    print(f"  Telegram   →  {len(TELEGRAM_CHANNELS)} OSINT channels (5min scrape)")
     print("="*58 + "\n")
 
 _startup()
