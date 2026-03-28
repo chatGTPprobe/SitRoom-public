@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>SITUATION ROOM</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#111417;--surface:#1d2023;--surface-hi:#282a2e;--surface-top:#323539;
+  --cyan:#00daf3;--cyan-lt:#c3f5ff;--amber:#ffcf8f;--amber-dim:#ffb950;
+  --red:#b4002b;--red-lt:#ffb3b3;--green:#00ff88;
+  --text:#e1e2e7;--dim:#849396;--outline:#3b494c;
+  --pink:#ff44ff;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;touch-action:manipulation}
+.material-symbols-outlined{font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;font-size:22px}
+
+/* ── Header ── */
+#header{position:fixed;top:0;left:0;right:0;z-index:1000;height:48px;background:rgba(17,20,23,0.88);backdrop-filter:blur(12px);
+  display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid rgba(59,73,76,0.2)}
+#header h1{font-family:'Space Grotesk';font-size:15px;font-weight:700;color:var(--cyan);letter-spacing:3px;text-transform:uppercase;
+  filter:drop-shadow(0 0 3px rgba(0,218,243,0.3))}
+#uplink{display:flex;align-items:center;gap:5px;font-family:'Space Grotesk';font-size:10px;color:var(--cyan-lt);letter-spacing:2px;text-transform:uppercase;font-weight:600}
+#uplink .dot{width:6px;height:6px;border-radius:50%;background:var(--cyan);filter:drop-shadow(0 0 4px var(--cyan))}
+#sigact-pill{font-family:'Space Grotesk';font-size:10px;font-weight:700;letter-spacing:1px;padding:2px 8px;border:1px solid var(--green);color:var(--green)}
+
+/* ── Map ── */
+#map{position:fixed;top:48px;left:0;right:0;bottom:112px;z-index:1}
+.leaflet-control-zoom{display:none!important}
+.leaflet-control-attribution{display:none!important}
+
+/* ── Layer FABs ── */
+#layer-fabs{position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:500;display:flex;flex-direction:column;gap:6px}
+.fab{width:42px;height:42px;background:var(--surface-hi);border:none;border-bottom:2px solid var(--outline);
+  display:flex;align-items:center;justify-content:center;color:var(--dim);cursor:pointer;transition:all 0.15s}
+.fab.on{border-bottom-color:var(--cyan);color:var(--cyan);filter:drop-shadow(0 0 4px rgba(0,218,243,0.3))}
+.fab .material-symbols-outlined{font-size:20px}
+
+/* ── Theater selector ── */
+#theater{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:500;display:flex;gap:1px}
+.theater-btn{background:rgba(29,32,35,0.85);backdrop-filter:blur(8px);border:1px solid rgba(59,73,76,0.25);
+  color:var(--dim);font-family:'Space Grotesk';font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;
+  padding:5px 12px;cursor:pointer;transition:all 0.15s}
+.theater-btn.on{color:var(--cyan);border-color:var(--cyan);background:rgba(0,218,243,0.08)}
+
+/* ── Stats bar ── */
+#stats{position:fixed;bottom:56px;left:0;right:0;z-index:500;display:flex;gap:2px;padding:4px;
+  background:linear-gradient(to top,var(--bg),transparent)}
+.stat{flex:1;background:rgba(40,42,46,0.65);backdrop-filter:blur(8px);padding:6px 8px;border-left:2px solid var(--cyan)}
+.stat-label{font-family:'Space Grotesk';font-size:9px;color:var(--dim);text-transform:uppercase;font-weight:700;letter-spacing:1px}
+.stat-val{font-family:'Space Grotesk';font-size:18px;font-weight:700;color:var(--cyan);line-height:1.1;margin-top:2px}
+.stat.mil{border-left-color:var(--pink)}
+.stat.mil .stat-val{color:var(--pink)}
+.stat.ves{border-left-color:var(--amber)}
+.stat.ves .stat-val{color:var(--amber)}
+.stat.intel{border-left-color:var(--cyan-lt)}
+.stat.intel .stat-val{color:var(--cyan-lt)}
+
+/* ── Bottom nav ── */
+#nav{position:fixed;bottom:0;left:0;right:0;z-index:1000;height:56px;background:var(--bg);
+  display:flex;justify-content:space-around;align-items:center;border-top:2px solid var(--cyan)}
+.nav-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--surface-top);
+  text-decoration:none;padding:4px 12px;transition:color 0.15s;position:relative;-webkit-tap-highlight-color:transparent}
+.nav-btn.on{color:var(--cyan);filter:drop-shadow(0 0 5px rgba(0,218,243,0.4))}
+.nav-btn.on .material-symbols-outlined{font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24}
+.nav-btn span:last-child{font-family:'Space Grotesk';font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
+.nav-badge{position:absolute;top:2px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--red)}
+
+/* ── Panels (INTEL / ASSETS / ALERTS) ── */
+.panel{position:fixed;top:48px;left:0;right:0;bottom:112px;z-index:400;background:var(--bg);overflow-y:auto;display:none;
+  -webkit-overflow-scrolling:touch}
+.panel.show{display:block}
+.panel-header{position:sticky;top:0;background:rgba(17,20,23,0.95);backdrop-filter:blur(8px);padding:10px 12px;
+  border-bottom:1px solid rgba(59,73,76,0.2);font-family:'Space Grotesk';font-size:12px;font-weight:700;
+  color:var(--cyan);letter-spacing:3px;text-transform:uppercase}
+
+/* ── Intel cards ── */
+.intel-card{padding:10px 12px;border-bottom:1px solid rgba(59,73,76,0.12)}
+.intel-src{font-family:'Space Grotesk';font-size:9px;color:var(--amber-dim);font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.intel-title{font-size:13px;color:var(--text);margin-top:3px;line-height:1.4}
+.intel-title.hot{color:var(--amber)}
+.intel-time{font-size:10px;color:var(--dim);margin-top:3px}
+
+/* ── Asset rows ── */
+.asset-row{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(59,73,76,0.1)}
+.asset-icon{font-size:14px;width:20px;text-align:center}
+.asset-cs{font-family:'Space Grotesk';font-size:12px;font-weight:700;color:var(--cyan-lt);letter-spacing:1px}
+.asset-cs.mil{color:var(--pink)}
+.asset-cs.vessel{color:var(--amber)}
+.asset-detail{font-size:10px;color:var(--dim)}
+.asset-flag{font-size:10px;color:var(--outline);margin-left:auto;font-family:'Space Grotesk';letter-spacing:1px}
+
+/* ── Alert cards ── */
+.alert-card{padding:10px 12px;border-bottom:1px solid rgba(59,73,76,0.12);border-left:3px solid var(--green)}
+.alert-card.high{border-left-color:var(--amber)}
+.alert-card.critical{border-left-color:#ff2200}
+.alert-name{font-family:'Space Grotesk';font-size:11px;font-weight:700;color:var(--amber);letter-spacing:1px}
+.alert-detail{font-size:11px;color:var(--text);margin-top:3px;line-height:1.4}
+.alert-pts{font-family:'Space Grotesk';font-size:10px;color:var(--dim);margin-top:2px}
+
+/* ── SIGACT banner ── */
+.sigact-banner{padding:10px 12px;background:rgba(0,255,136,0.05);border-bottom:2px solid var(--green);display:flex;align-items:center;gap:10px}
+.sigact-score{font-family:'Space Grotesk';font-size:28px;font-weight:700;line-height:1}
+.sigact-level{font-family:'Space Grotesk';font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
+
+/* ── Coffee ── */
+#bmc{position:fixed;bottom:60px;right:8px;z-index:600;background:var(--surface-hi);border:1px solid var(--outline);
+  padding:4px 8px;font-family:'Space Grotesk';font-size:9px;color:var(--dim);text-decoration:none;letter-spacing:1px;
+  transition:color 0.3s,border-color 0.3s}
+
+/* ── Scrollbar ── */
+.panel::-webkit-scrollbar{width:3px}
+.panel::-webkit-scrollbar-thumb{background:rgba(0,218,243,0.2)}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div id="header">
+  <div style="display:flex;align-items:center;gap:8px">
+    <h1>SITUATION ROOM</h1>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <div id="sigact-pill">SIGACT: --</div>
+    <div id="uplink"><div class="dot"></div>LIVE</div>
+  </div>
+</div>
+
+<!-- Map -->
+<div id="map"></div>
+
+<!-- Theater selector -->
+<div id="theater">
+  <div class="theater-btn" onclick="goTheater('gulf')">GULF</div>
+  <div class="theater-btn on" onclick="goTheater('global')">GLOBAL</div>
+  <div class="theater-btn" onclick="goTheater('taiwan')">TAIWAN</div>
+</div>
+
+<!-- Layer FABs -->
+<div id="layer-fabs">
+  <button class="fab on" id="fab-ac" onclick="toggleFab('ac')" title="Aircraft">
+    <span class="material-symbols-outlined">airplanemode_active</span>
+  </button>
+  <button class="fab on" id="fab-vs" onclick="toggleFab('vs')" title="Vessels">
+    <span class="material-symbols-outlined">directions_boat</span>
+  </button>
+  <button class="fab on" id="fab-bs" onclick="toggleFab('bs')" title="Bases">
+    <span class="material-symbols-outlined">factory</span>
+  </button>
+  <button class="fab on" id="fab-oil" onclick="toggleFab('oil')" title="Oil Infra">
+    <span class="material-symbols-outlined">oil_barrel</span>
+  </button>
+  <button class="fab" id="fab-fire" onclick="toggleFab('fire')" title="Thermal">
+    <span class="material-symbols-outlined">local_fire_department</span>
+  </button>
+</div>
+
+<!-- Stats bar -->
+<div id="stats">
+  <div class="stat"><div class="stat-label">AIRCRAFT</div><div class="stat-val" id="s-ac">--</div></div>
+  <div class="stat mil"><div class="stat-label">MILITARY</div><div class="stat-val" id="s-mil">--</div></div>
+  <div class="stat ves"><div class="stat-label">VESSELS</div><div class="stat-val" id="s-vs">--</div></div>
+  <div class="stat intel"><div class="stat-label">HOT INTEL</div><div class="stat-val" id="s-intel">--</div></div>
+</div>
+
+<!-- Bottom nav -->
+<nav id="nav">
+  <a class="nav-btn on" id="tab-map" onclick="switchTab('map')">
+    <span class="material-symbols-outlined">map</span><span>MAP</span>
+  </a>
+  <a class="nav-btn" id="tab-intel" onclick="switchTab('intel')">
+    <span class="material-symbols-outlined">description</span><span>INTEL</span>
+  </a>
+  <a class="nav-btn" id="tab-assets" onclick="switchTab('assets')">
+    <span class="material-symbols-outlined">account_tree</span><span>ASSETS</span>
+  </a>
+  <a class="nav-btn" id="tab-alerts" onclick="switchTab('alerts')">
+    <span class="material-symbols-outlined">notification_important</span><span>ALERTS</span>
+    <div class="nav-badge" id="alert-badge" style="display:none"></div>
+  </a>
+</nav>
+
+<!-- INTEL panel -->
+<div class="panel" id="panel-intel">
+  <div class="panel-header">INTELLIGENCE FEED</div>
+  <div id="intel-list"></div>
+</div>
+
+<!-- ASSETS panel -->
+<div class="panel" id="panel-assets">
+  <div class="panel-header">TRACKED ASSETS</div>
+  <div id="assets-list"></div>
+</div>
+
+<!-- ALERTS panel -->
+<div class="panel" id="panel-alerts">
+  <div id="sigact-banner" class="sigact-banner">
+    <div class="sigact-score" id="sigact-score" style="color:var(--green)">--</div>
+    <div>
+      <div class="sigact-level" id="sigact-level" style="color:var(--green)">LOADING</div>
+      <div style="font-size:10px;color:var(--dim);margin-top:2px">COMPOSITE THREAT INDEX</div>
+    </div>
+  </div>
+  <div id="alerts-list"></div>
+</div>
+
+<!-- Buy Me a Coffee -->
+<a id="bmc" href="https://buymeacoffee.com/sitroom" target="_blank">&#9749; SUPPORT</a>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ══════════════════════════════════════
+// MAP SETUP
+// ══════════════════════════════════════
+const map = L.map('map', {
+  center: [20, 15], zoom: 2,
+  zoomControl: false, attributionControl: false,
+  zoomSnap: 0.25, preferCanvas: true
+});
+
+// Dark base + Blue Marble overlay
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  {maxZoom:19, subdomains:'abcd', zIndex:1}).addTo(map);
+
+const satPane = map.createPane('satPane');
+satPane.style.zIndex = '250';
+satPane.style.pointerEvents = 'none';
+const blueMarble = L.tileLayer(
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/2004-08/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg',
+  {maxZoom:8, pane:'satPane'}
+).addTo(map);
+satPane.style.mixBlendMode = 'screen';
+satPane.style.opacity = '0.75';
+
+// Layer groups
+const LY = {
+  ac:   L.layerGroup().addTo(map),
+  vs:   L.layerGroup().addTo(map),
+  bs:   L.layerGroup().addTo(map),
+  oil:  L.layerGroup().addTo(map),
+  fire: L.layerGroup(),
+};
+const LV = {ac:true, vs:true, bs:true, oil:true, fire:false};
+
+// ══════════════════════════════════════
+// LAYER TOGGLES
+// ══════════════════════════════════════
+function toggleFab(id){
+  LV[id] = !LV[id];
+  const fab = document.getElementById('fab-'+id);
+  if(LV[id]){ LY[id].addTo(map); fab.classList.add('on'); }
+  else { map.removeLayer(LY[id]); fab.classList.remove('on'); }
+}
+
+// ══════════════════════════════════════
+// THEATER NAV
+// ══════════════════════════════════════
+const THEATERS = {
+  gulf:   {center:[26.5,56.0], zoom:6},
+  taiwan: {center:[23.5,121.0], zoom:6},
+  global: {center:[20,15], zoom:2},
+};
+function goTheater(id){
+  const t = THEATERS[id];
+  map.setView(t.center, t.zoom, {animate:true});
+  document.querySelectorAll('.theater-btn').forEach(b=> b.classList.remove('on'));
+  event.target.classList.add('on');
+}
+
+// ══════════════════════════════════════
+// TAB SWITCHING
+// ══════════════════════════════════════
+let activeTab = 'map';
+function switchTab(tab){
+  activeTab = tab;
+  document.querySelectorAll('.nav-btn').forEach(b=> b.classList.remove('on'));
+  document.getElementById('tab-'+tab).classList.add('on');
+  document.querySelectorAll('.panel').forEach(p=> p.classList.remove('show'));
+  if(tab !== 'map'){
+    document.getElementById('panel-'+tab).classList.add('show');
+    if(tab==='intel') renderIntel();
+    if(tab==='assets') renderAssets();
+    if(tab==='alerts') renderAlerts();
+  }
+}
+
+// ══════════════════════════════════════
+// DATA STATE
+// ══════════════════════════════════════
+let acData = [], vesselData = [], feedData = [], sigactData = null;
+const acMarkers = {};
+const vesselMarkers = {};
+
+// ══════════════════════════════════════
+// AIRCRAFT
+// ══════════════════════════════════════
+function acIcon(ac){
+  const col = ac.emrg ? '#ff0000' : ac.mil ? '#ff44ff' : '#ffcc00';
+  const rot = ac.trk||0;
+  return L.divIcon({
+    html:`<div style="color:${col};font-size:12px;transform:rotate(${rot}deg);text-shadow:0 0 4px ${col};line-height:1">&#9650;</div>`,
+    className:'',iconSize:[12,12],iconAnchor:[6,6]
+  });
+}
+
+function acPopup(ac){
+  const sq = ac.emrg ? '<div style="color:#ff0000;font-weight:bold">EMERGENCY</div>' : '';
+  const mil = ac.mil ? '<div style="color:#ff44ff;font-size:10px">MILITARY</div>' : '';
+  return `<div style="font-family:'Space Grotesk';min-width:140px;font-size:11px">
+    ${sq}${mil}
+    <div style="color:var(--cyan);font-weight:bold">${ac.cs||ac.icao}</div>
+    <div style="color:var(--dim);font-size:10px">${ac.type||'?'} | ${ac.alt||'?'}ft | ${ac.spd||'?'}kts</div>
+    <div style="color:var(--dim);font-size:10px">${ac.flag||''}</div>
+  </div>`;
+}
+
+async function pollAircraft(){
+  try{
+    const b = map.getBounds();
+    const d = await fetch(`/api/aircraft?swlat=${b.getSouth()}&swlon=${b.getWest()}&nelat=${b.getNorth()}&nelon=${b.getEast()}&pad=0.2`).then(r=>r.json());
+    acData = d.aircraft||[];
+    document.getElementById('s-ac').textContent = d.total ?? acData.length;
+    document.getElementById('s-mil').textContent = d.total_mil ?? acData.filter(a=>a.mil).length;
+
+    const seen = new Set();
+    acData.forEach(ac=>{
+      seen.add(ac.icao);
+      if(acMarkers[ac.icao]){
+        acMarkers[ac.icao].setLatLng([ac.lat,ac.lon]).setIcon(acIcon(ac));
+      } else {
+        const m = L.marker([ac.lat,ac.lon],{icon:acIcon(ac)}).bindPopup(acPopup(ac));
+        LY.ac.addLayer(m);
+        acMarkers[ac.icao] = m;
+      }
+    });
+    Object.keys(acMarkers).forEach(k=>{
+      if(!seen.has(k)){ LY.ac.removeLayer(acMarkers[k]); delete acMarkers[k]; }
+    });
+  } catch(e){ console.warn('aircraft:',e); }
+}
+
+// ══════════════════════════════════════
+// VESSELS
+// ══════════════════════════════════════
+function vesselIcon(v){
+  const col = v.military ? '#ff3a3a' : (v.type_code>=80&&v.type_code<=84) ? '#ff8c42' : '#4a9eff';
+  return L.divIcon({
+    html:`<div style="color:${col};font-size:10px;text-shadow:0 0 4px ${col};line-height:1">&#9670;</div>`,
+    className:'',iconSize:[10,10],iconAnchor:[5,5]
+  });
+}
+
+async function pollVessels(){
+  try{
+    const b = map.getBounds();
+    const d = await fetch(`/api/vessels?swlat=${b.getSouth()}&swlon=${b.getWest()}&nelat=${b.getNorth()}&nelon=${b.getEast()}&pad=0.2`).then(r=>r.json());
+    vesselData = d.vessels||[];
+    document.getElementById('s-vs').textContent = d.total ?? vesselData.length;
+
+    const seen = new Set();
+    vesselData.forEach(v=>{
+      seen.add(v.mmsi);
+      if(vesselMarkers[v.mmsi]){
+        vesselMarkers[v.mmsi].setLatLng([v.lat,v.lon]);
+      } else {
+        const m = L.marker([v.lat,v.lon],{icon:vesselIcon(v)})
+          .bindPopup(`<div style="font-family:'Space Grotesk';font-size:11px">
+            <div style="color:var(--amber);font-weight:bold">${v.name||v.mmsi}</div>
+            <div style="color:var(--dim);font-size:10px">${v.type||'Unknown'} | ${v.speed||0}kts | ${v.flag||''}</div>
+          </div>`);
+        LY.vs.addLayer(m);
+        vesselMarkers[v.mmsi] = m;
+      }
+    });
+    Object.keys(vesselMarkers).forEach(k=>{
+      if(!seen.has(k)){ LY.vs.removeLayer(vesselMarkers[k]); delete vesselMarkers[k]; }
+    });
+  } catch(e){ console.warn('vessels:',e); }
+}
+
+// ══════════════════════════════════════
+// BASES + OIL (static from API)
+// ══════════════════════════════════════
+async function loadBases(){
+  try{
+    const d = await fetch('/api/aircraft?swlat=10&swlon=36&nelat=43&nelon=76&pad=0').then(r=>r.json());
+    (d.bases||[]).forEach(b=>{
+      const col = {us:'#00ff88',ir:'#ff3a3a',nuke:'#ff8c00',choke:'#ffff00',ally:'#4a9eff'}[b.type]||'#888';
+      const m = L.circleMarker([b.lat,b.lon],{radius:4,color:col,fillColor:col,fillOpacity:0.7,weight:1})
+        .bindPopup(`<div style="font-family:'Space Grotesk';font-size:11px">
+          <div style="color:${col};font-weight:bold">${b.name}</div>
+          <div style="color:var(--dim);font-size:10px">${b.note||''}</div>
+        </div>`);
+      LY.bs.addLayer(m);
+    });
+    (d.oil_infra||[]).forEach(o=>{
+      const m = L.circleMarker([o.lat,o.lon],{radius:3,color:'#ff6600',fillColor:'#ff6600',fillOpacity:0.6,weight:1})
+        .bindPopup(`<div style="font-family:'Space Grotesk';font-size:11px;color:#ff6600;font-weight:bold">${o.name}</div>`);
+      LY.oil.addLayer(m);
+    });
+  } catch(e){ console.warn('bases:',e); }
+}
+
+// ══════════════════════════════════════
+// THERMAL (FIRMS)
+// ══════════════════════════════════════
+async function pollFIRMS(){
+  try{
+    const d = await fetch('/api/firms').then(r=>r.json());
+    LY.fire.clearLayers();
+    (d.fires||[]).forEach(f=>{
+      const r = Math.min(8, Math.max(3, (f.frp||10)/30));
+      L.circleMarker([f.lat,f.lon],{radius:r,color:'#ff2200',fillColor:'#ff4400',fillOpacity:0.6,weight:1})
+        .bindPopup(`<div style="font-family:'Space Grotesk';font-size:11px;color:#ff4400">${f.area||'Thermal'}<br><span style="color:var(--dim)">${f.frp||'?'}MW</span></div>`)
+        .addTo(LY.fire);
+    });
+  } catch(e){ console.warn('firms:',e); }
+}
+
+// ══════════════════════════════════════
+// RSS FEED
+// ══════════════════════════════════════
+async function pollFeed(){
+  try{
+    const d = await fetch('/api/feed').then(r=>r.json());
+    feedData = d.items||[];
+    document.getElementById('s-intel').textContent = feedData.filter(i=>i.hot).length || feedData.length;
+  } catch(e){ console.warn('feed:',e); }
+}
+
+function renderIntel(){
+  const el = document.getElementById('intel-list');
+  if(!feedData.length){ el.innerHTML='<div style="padding:20px;color:var(--dim);text-align:center">Loading feeds...</div>'; return; }
+  el.innerHTML = feedData.slice(0,50).map(item=>{
+    const hot = item.hot ? ' hot' : '';
+    const ago = item.published || '';
+    return `<div class="intel-card" onclick="window.open('${item.link}','_blank')">
+      <div class="intel-src">${item.source||'OSINT'}</div>
+      <div class="intel-title${hot}">${item.title}</div>
+      <div class="intel-time">${ago}</div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════
+// ASSETS LIST
+// ══════════════════════════════════════
+function renderAssets(){
+  const el = document.getElementById('assets-list');
+  const sorted = [...acData].sort((a,b)=>((b.emrg?2:0)+(b.mil?1:0))-((a.emrg?2:0)+(a.mil?1:0)));
+  let html = '<div class="panel-header" style="position:static;font-size:10px;color:var(--cyan);padding:8px 12px">AIRCRAFT (' + acData.length + ')</div>';
+  html += sorted.slice(0,60).map(ac=>{
+    const cls = ac.mil ? ' mil' : '';
+    return `<div class="asset-row" onclick="map.setView([${ac.lat},${ac.lon}],10);switchTab('map')">
+      <div class="asset-icon" style="color:${ac.emrg?'#ff0000':ac.mil?'#ff44ff':'#ffcc00'}">&#9650;</div>
+      <div>
+        <div class="asset-cs${cls}">${ac.cs||ac.icao}</div>
+        <div class="asset-detail">${ac.type||'?'} | ${ac.alt||'?'}ft | ${ac.spd||'?'}kts</div>
+      </div>
+      <div class="asset-flag">${ac.flag||''}</div>
+    </div>`;
+  }).join('');
+
+  html += '<div class="panel-header" style="position:static;font-size:10px;color:var(--amber);padding:8px 12px;border-top:1px solid rgba(59,73,76,0.2)">VESSELS (' + vesselData.length + ')</div>';
+  html += vesselData.slice(0,40).map(v=>{
+    return `<div class="asset-row" onclick="map.setView([${v.lat},${v.lon}],10);switchTab('map')">
+      <div class="asset-icon" style="color:${v.military?'#ff3a3a':'#4a9eff'}">&#9670;</div>
+      <div>
+        <div class="asset-cs vessel">${v.name||v.mmsi}</div>
+        <div class="asset-detail">${v.type||'Unknown'} | ${v.speed||0}kts</div>
+      </div>
+      <div class="asset-flag">${v.flag||''}</div>
+    </div>`;
+  }).join('');
+
+  el.innerHTML = html;
+}
+
+// ══════════════════════════════════════
+// SIGACT + ALERTS
+// ══════════════════════════════════════
+async function pollSigact(){
+  try{
+    sigactData = await fetch('/api/sigact').then(r=>r.json());
+    const pill = document.getElementById('sigact-pill');
+    pill.textContent = `SIGACT: ${sigactData.score}`;
+    pill.style.color = sigactData.color;
+    pill.style.borderColor = sigactData.color;
+
+    if(sigactData.score >= 45){
+      document.getElementById('alert-badge').style.display = 'block';
+    } else {
+      document.getElementById('alert-badge').style.display = 'none';
+    }
+  } catch(e){ console.warn('sigact:',e); }
+}
+
+function renderAlerts(){
+  if(!sigactData) return;
+  const d = sigactData;
+  document.getElementById('sigact-score').textContent = d.score;
+  document.getElementById('sigact-score').style.color = d.color;
+  document.getElementById('sigact-level').textContent = d.level;
+  document.getElementById('sigact-level').style.color = d.color;
+  document.getElementById('sigact-banner').style.borderBottomColor = d.color;
+  document.getElementById('sigact-banner').style.background = `${d.color}08`;
+
+  const el = document.getElementById('alerts-list');
+  if(!d.signals || !d.signals.length){
+    el.innerHTML = '<div style="padding:20px;color:var(--dim);text-align:center">No active signals</div>';
+    return;
+  }
+  el.innerHTML = d.signals.map(s=>{
+    const cls = s.level === 'critical' ? ' critical' : s.level === 'high' ? ' high' : '';
+    return `<div class="alert-card${cls}">
+      <div class="alert-name">${s.name}</div>
+      <div class="alert-detail">${s.detail}</div>
+      <div class="alert-pts">${s.pts} points</div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════
+// BOOT
+// ══════════════════════════════════════
+loadBases();
+pollAircraft();
+pollVessels();
+pollFeed();
+pollSigact();
+pollFIRMS();
+
+setInterval(pollAircraft,   10000);
+setInterval(pollVessels,    30000);
+setInterval(pollFeed,      120000);
+setInterval(pollSigact,     30000);
+setInterval(pollFIRMS,     600000);
+
+// BMC flash
+function bmcFlash(){
+  const el = document.getElementById('bmc');
+  let i=0; const iv = setInterval(()=>{
+    el.style.color = (i%2===0)?'#00ff88':'';
+    el.style.borderColor = (i%2===0)?'#00ff88':'';
+    if(++i>=12){ clearInterval(iv); el.style.color=''; el.style.borderColor=''; }
+  }, 200);
+}
+setTimeout(bmcFlash, 8000);
+setInterval(bmcFlash, 15*60*1000);
+</script>
+</body>
+</html>

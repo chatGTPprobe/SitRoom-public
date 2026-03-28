@@ -380,6 +380,10 @@ def _feed_poller():
 # ──────────────────────────────────────────────
 @app.route('/')
 def index():
+    ua = flask_request.headers.get('User-Agent', '').lower()
+    is_mobile = any(k in ua for k in ['mobile', 'android', 'iphone', 'ipod'])
+    if is_mobile:
+        return render_template('mobile.html')
     return render_template('index.html', windy_map_key=WINDY_MAP_KEY, sat_scan=SAT_SCAN_ENABLED)
 
 @app.route('/api/aircraft')
