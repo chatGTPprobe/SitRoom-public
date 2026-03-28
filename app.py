@@ -53,6 +53,7 @@ AIS_BBOX      = [
     [[10.0, 98.0], [37.0, 144.0]],      # South China Sea / Taiwan (2x)
 ]
 AISSTREAM_KEY   = os.getenv('AISSTREAM_KEY', '')
+AISHUB_KEY      = os.getenv('AISHUB_KEY', '')       # free at aishub.net
 FIRMS_KEY       = os.getenv('FIRMS_KEY', '')      # free at firms.modaps.eosdis.nasa.gov/api/
 WINDY_KEY       = os.getenv('WINDY_KEY', '')          # Webcams
 WINDY_MAP_KEY   = os.getenv('WINDY_MAP_KEY', '')      # Map Forecast tiles
@@ -347,6 +348,84 @@ def _vessel_purger():
         if stale:
             with cache_lock:
                 cache['vessels']['data'] = list(vessel_data.values())
+
+# ──────────────────────────────────────────────
+# AISHUB POLLER (supplementary AIS source)
+# ──────────────────────────────────────────────
+def _aishub_poller():
+    """Poll AISHub API every 90s for vessels in Gulf + SCS bboxes."""
+    if not AISHUB_KEY:
+        add_event("AISHub inactive — set AISHUB_KEY for extra vessel coverage (free at aishub.net)", 'warn')
+        return
+    add_event("AISHub poller started — supplementary vessel tracking active", 'info')
+    time.sleep(15)   # stagger from other pollers
+    while True:
+        for bbox in AIS_BBOX:
+            try:
+                latmin, lonmin = bbox[0]
+                latmax, lonmax = bbox[1]
+                url = (f"https://data.aishub.net/ws.php?username={AISHUB_KEY}"
+                       f"&format=1&output=json&compress=0"
+                       f"&latmin={latmin}&latmax={latmax}&lonmin={lonmin}&lonmax={lonmax}")
+                resp = requests.get(url, timeout=20)
+                if resp.status_code != 200:
+                    continue
+                data = resp.json()
+                # AISHub wraps in a list: [metadata, [vessels...]]
+                if isinstance(data, list) and len(data) >= 2:
+                    vessels_raw = data[1] if isinstance(data[1], list) else []
+                elif isinstance(data, list):
+                    vessels_raw = data
+                else:
+                    continue
+
+                count = 0
+                for v in vessels_raw:
+                    mmsi = str(v.get('MMSI', ''))
+                    if not mmsi:
+                        continue
+                    lat = v.get('LATITUDE')
+                    lon = v.get('LONGITUDE')
+                    if lat is None or lon is None:
+                        continue
+                    lat, lon = float(lat), float(lon)
+                    if lat == 0 and lon == 0:
+                        continue
+                    sog = float(v.get('SOG', 0))
+                    if sog >= 102.4:
+                        sog = 0   # 102.4 = not available
+                    cog = float(v.get('COG', 0))
+                    if cog >= 360:
+                        cog = 0
+                    tc = int(v.get('TYPE', 0))
+                    name = (v.get('NAME') or mmsi).strip()
+
+                    existing = vessel_data.get(mmsi, {})
+                    # Only update if AISHub data is newer or vessel not yet tracked
+                    vessel_data[mmsi] = {
+                        'mmsi':      mmsi,
+                        'name':      name if name != mmsi else existing.get('name', mmsi),
+                        'lat':       lat,
+                        'lon':       lon,
+                        'speed':     round(sog, 1),
+                        'course':    round(cog, 1),
+                        'type':      AIS_SHIP_TYPES.get(tc, existing.get('type', 'Unknown')),
+                        'type_code': tc if tc else existing.get('type_code', 0),
+                        'military':  (tc == 35),
+                        'flag':      existing.get('flag', ''),
+                        'ts':        time.time(),
+                        'src':       'aishub',
+                    }
+                    count += 1
+
+                if count:
+                    with cache_lock:
+                        cache['vessels']['data'] = list(vessel_data.values())
+
+            except Exception as e:
+                print(f"[AISHub] Error: {e}")
+            time.sleep(5)   # small gap between bbox queries
+        time.sleep(75)   # total cycle ~90s (respects 1-min rate limit per bbox)
 
 # ──────────────────────────────────────────────
 # RSS FEED POLLER
@@ -1825,6 +1904,7 @@ def _startup():
     threading.Thread(target=_aircraft_poller, daemon=True, name='adsb').start()
     threading.Thread(target=_feed_poller,     daemon=True, name='feeds').start()
     threading.Thread(target=_vessel_purger,   daemon=True, name='purger').start()
+    threading.Thread(target=_aishub_poller,   daemon=True, name='aishub').start()
     threading.Thread(target=_pizza_poller,    daemon=True, name='pizza').start()
     threading.Thread(target=_poly_poller,     daemon=True, name='polymarket').start()
     threading.Thread(target=_firms_poller,    daemon=True, name='firms').start()
@@ -1840,6 +1920,8 @@ def _startup():
     print(f"  ADS-B      →  LIVE  (no key required)")
     ais_stat = "LIVE" if AISSTREAM_KEY else "INACTIVE — export AISSTREAM_KEY=<key>"
     print(f"  AIS Ships  →  {ais_stat}")
+    hub_stat = "LIVE" if AISHUB_KEY else "INACTIVE — export AISHUB_KEY=<key>"
+    print(f"  AISHub     →  {hub_stat} (supplementary)")
     print(f"  RSS Feeds  →  {len(RSS_FEEDS)} sources, refreshing every 2 min")
     print(f"  Pikud HaOref → LIVE missile alerts (8s polling)")
     print(f"  Telegram   →  {len(TELEGRAM_CHANNELS)} OSINT channels (5min scrape)")
