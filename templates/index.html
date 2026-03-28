@@ -453,7 +453,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
   <div id="ticker-lbl">&#9632; LIVE FEED</div>
   <div id="ticker-wrap"><span id="ticker-txt">Initializing situation room...</span></div>
   <div id="map-readout">Z:-- | --.----N --.----E</div>
-  <a href="https://buymeacoffee.com/chatgtpprobe" target="_blank" style="padding:0 10px;font-size:9px;color:#446655;letter-spacing:1px;white-space:nowrap;border-left:1px solid rgba(255,58,58,0.2);height:100%;display:flex;align-items:center;text-decoration:none;font-family:monospace" onmouseover="this.style.color='#ffcc00'" onmouseout="this.style.color='#446655'">&#9749; BUY ME A COFFEE</a>
+  <a id="bmc-link" href="https://buymeacoffee.com/chatgtpprobe" target="_blank" style="padding:0 10px;font-size:9px;color:#446655;letter-spacing:1px;white-space:nowrap;border-left:1px solid rgba(255,58,58,0.2);height:100%;display:flex;align-items:center;text-decoration:none;font-family:monospace;transition:color 0.3s,text-shadow 0.3s" onmouseover="this.style.color='#ffcc00'" onmouseout="this.style.color=''">&#9749; BUY ME A COFFEE</a>
 </div>
 
 <!-- ADD MARKER MODAL -->
@@ -2106,6 +2106,21 @@ function renderPizzaTab(d){
 // ═══════════════════════════════════════════
 updateClock();
 setInterval(updateClock, 1000);
+
+// Buy Me a Coffee — flash green once every 15 minutes
+function bmcFlash(){
+  const el = document.getElementById('bmc-link');
+  if(!el) return;
+  let i = 0;
+  const flashes = 6;
+  const iv = setInterval(()=>{
+    el.style.color      = (i % 2 === 0) ? '#00ff88' : '#446655';
+    el.style.textShadow = (i % 2 === 0) ? '0 0 8px #00ff88' : 'none';
+    if(++i >= flashes * 2){ clearInterval(iv); el.style.color=''; el.style.textShadow=''; }
+  }, 200);
+}
+setTimeout(bmcFlash, 5000);              // first flash 5s after load
+setInterval(bmcFlash, 15 * 60 * 1000);  // then every 15 minutes
 
 // Re-cull markers on pan/zoom — debounced so rapid panning doesn't thrash
 let _syncTimer = null;
