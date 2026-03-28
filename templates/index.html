@@ -156,7 +156,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 }
 .mstat{
   background:rgba(7,12,18,0.88);border:1px solid rgba(0,255,136,0.18);
-  padding:4px 10px;font-size:10px;
+  padding:4px 10px;font-size:10px;width:100px;height:46px;
+  display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;
 }
 .mstat-val{font-size:20px;font-weight:bold;display:block;line-height:1}
 .mstat-lbl{font-size:8px;letter-spacing:2px;color:var(--dim-text);margin-top:2px;display:block}
@@ -314,6 +315,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
   <div class="pill p-blue"  id="feed-pill">FEEDS: 0</div>
   <div class="pill p-orange" id="mil-pill">MIL AC: 0</div>
   <div class="pill p-orange" id="pizza-pill" onclick="document.querySelector('[onclick*=pizza]').click()" style="cursor:pointer" title="Click to open Pizza Index">&#127829; PIZZA: --</div>
+  <div id="viewer-count" style="font-size:10px;color:#446655;letter-spacing:1px;white-space:nowrap;border-left:1px solid rgba(0,255,136,0.15);padding-left:10px;font-family:monospace" title="Active viewers">&#9679; --</div>
   <div id="utc-clock">--:--:-- UTC</div>
 </div>
 
@@ -2121,6 +2123,20 @@ function bmcFlash(){
 }
 setTimeout(bmcFlash, 5000);              // first flash 5s after load
 setInterval(bmcFlash, 15 * 60 * 1000);  // then every 15 minutes
+
+// Viewer heartbeat — tracks active users
+const _sid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+async function heartbeat(){
+  try{
+    const d = await fetch('/api/heartbeat?sid='+_sid).then(r=>r.json());
+    const el = document.getElementById('viewer-count');
+    const n = d.viewers || 0;
+    el.innerHTML = '&#9679; ' + n + ' viewing';
+    el.style.color = n > 1 ? '#00ff88' : '#446655';
+  } catch(e){}
+}
+heartbeat();
+setInterval(heartbeat, 30000);
 
 // Re-cull markers on pan/zoom — debounced so rapid panning doesn't thrash
 let _syncTimer = null;

@@ -131,6 +131,20 @@ AIS_SHIP_TYPES = {
 }
 
 # ──────────────────────────────────────────────
+# VIEWER TRACKING
+# ──────────────────────────────────────────────
+_viewers = {}   # session_id → last_heartbeat_time
+_viewers_lock = threading.Lock()
+
+def _viewer_count():
+    cutoff = time.time() - 90   # active in last 90 seconds
+    with _viewers_lock:
+        expired = [k for k, t in _viewers.items() if t < cutoff]
+        for k in expired:
+            del _viewers[k]
+        return len(_viewers)
+
+# ──────────────────────────────────────────────
 # SHARED STATE
 # ──────────────────────────────────────────────
 cache = {
@@ -439,6 +453,14 @@ def api_feed():
     with cache_lock:
         d = cache['feed']['data']
     return jsonify({'items': d})
+
+@app.route('/api/heartbeat')
+def api_heartbeat():
+    sid = flask_request.args.get('sid', '')
+    if sid:
+        with _viewers_lock:
+            _viewers[sid] = time.time()
+    return jsonify({'viewers': _viewer_count()})
 
 @app.route('/api/events')
 def api_events():

@@ -542,6 +542,14 @@ setInterval(pollFeed,      120000);
 setInterval(pollSigact,     30000);
 setInterval(pollFIRMS,     600000);
 
+// Viewer heartbeat
+const _sid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+async function heartbeat(){
+  try{ await fetch('/api/heartbeat?sid='+_sid); } catch(e){}
+}
+heartbeat();
+setInterval(heartbeat, 30000);
+
 // BMC flash
 function bmcFlash(){
   const el = document.getElementById('bmc');
