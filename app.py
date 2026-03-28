@@ -893,12 +893,15 @@ def probe_location():
         pad = (MIN_SPAN - lon_span) / 2
         west  -= pad; east  += pad; lon_span = MIN_SPAN
 
-    # Scale image size to aspect ratio — cap at 1024px to avoid Esri timeouts
+    # Cap pixel density to ~0.6m/pixel max (Esri rejects finer requests)
+    # 1 degree lat ≈ 111000m, so pixels = span_deg * 111000 / 0.6
+    max_px = int(min(lat_span, lon_span) * 111000 / 0.6)
+    max_px = max(256, min(max_px, 1024))
     aspect = lon_span / lat_span
     if aspect >= 1:
-        img_w, img_h = 1024, max(256, int(1024 / aspect))
+        img_w, img_h = max_px, max(256, int(max_px / aspect))
     else:
-        img_w, img_h = max(256, int(1024 * aspect)), 1024
+        img_w, img_h = max(256, int(max_px * aspect)), max_px
 
     # Fetch Esri World Imagery static export — no key required
     img_url = (
