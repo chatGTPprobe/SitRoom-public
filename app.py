@@ -53,7 +53,6 @@ AIS_BBOX      = [
     [[10.0, 98.0], [37.0, 144.0]],      # South China Sea / Taiwan (2x)
 ]
 AISSTREAM_KEY   = os.getenv('AISSTREAM_KEY', '')
-AISHUB_KEY      = os.getenv('AISHUB_KEY', '')       # free at aishub.net
 FIRMS_KEY       = os.getenv('FIRMS_KEY', '')      # free at firms.modaps.eosdis.nasa.gov/api/
 WINDY_KEY       = os.getenv('WINDY_KEY', '')          # Webcams
 WINDY_MAP_KEY   = os.getenv('WINDY_MAP_KEY', '')      # Map Forecast tiles
@@ -350,82 +349,81 @@ def _vessel_purger():
                 cache['vessels']['data'] = list(vessel_data.values())
 
 # ──────────────────────────────────────────────
-# AISHUB POLLER (supplementary AIS source)
+# DATA DOCKED POLLER (satellite AIS — Hormuz focus)
 # ──────────────────────────────────────────────
-def _aishub_poller():
-    """Poll AISHub API every 90s for vessels in Gulf + SCS bboxes."""
-    if not AISHUB_KEY:
-        add_event("AISHub inactive — set AISHUB_KEY for extra vessel coverage (free at aishub.net)", 'warn')
+DATADOCKED_KEY = os.getenv('DATADOCKED_KEY', '')
+
+# Hormuz conflict zone probes — each costs 10 credits
+# Polling every 10 min × 2 probes = 288 credits/day ≈ 8,640/month
+DATADOCKED_PROBES = [
+    {'lat': 26.5, 'lon': 56.5, 'radius': 120, 'name': 'Hormuz Strait'},
+    {'lat': 25.0, 'lon': 54.0, 'radius': 100, 'name': 'Gulf Central'},
+]
+
+def _datadocked_poller():
+    """Poll Data Docked satellite AIS every 10 min for Hormuz conflict zone."""
+    if not DATADOCKED_KEY:
         return
-    add_event("AISHub poller started — supplementary vessel tracking active", 'info')
-    time.sleep(15)   # stagger from other pollers
+    add_event("Data Docked satellite AIS active — Hormuz conflict zone coverage", 'info')
+    time.sleep(20)
     while True:
-        for bbox in AIS_BBOX:
+        for probe in DATADOCKED_PROBES:
             try:
-                latmin, lonmin = bbox[0]
-                latmax, lonmax = bbox[1]
-                url = (f"https://data.aishub.net/ws.php?username={AISHUB_KEY}"
-                       f"&format=1&output=json&compress=0"
-                       f"&latmin={latmin}&latmax={latmax}&lonmin={lonmin}&lonmax={lonmax}")
-                resp = requests.get(url, timeout=20)
+                url = (f"https://datadocked.com/api/vessels_operations/get-vessels-by-area"
+                       f"?latitude={probe['lat']}&longitude={probe['lon']}"
+                       f"&circle_radius={probe['radius']}")
+                resp = requests.get(url, headers={'x-api-key': DATADOCKED_KEY}, timeout=20)
                 if resp.status_code != 200:
+                    print(f"[DataDocked] {probe['name']}: HTTP {resp.status_code}")
                     continue
                 data = resp.json()
-                # AISHub wraps in a list: [metadata, [vessels...]]
-                if isinstance(data, list) and len(data) >= 2:
-                    vessels_raw = data[1] if isinstance(data[1], list) else []
-                elif isinstance(data, list):
-                    vessels_raw = data
-                else:
+                if isinstance(data, dict) and 'detail' in data:
+                    print(f"[DataDocked] {data['detail']}")
+                    continue
+                if not isinstance(data, list):
                     continue
 
                 count = 0
-                for v in vessels_raw:
-                    mmsi = str(v.get('MMSI', ''))
+                for v in data:
+                    mmsi = str(v.get('mmsi', ''))
                     if not mmsi:
                         continue
-                    lat = v.get('LATITUDE')
-                    lon = v.get('LONGITUDE')
+                    lat = v.get('latitude')
+                    lon = v.get('longitude')
                     if lat is None or lon is None:
                         continue
                     lat, lon = float(lat), float(lon)
-                    if lat == 0 and lon == 0:
-                        continue
-                    sog = float(v.get('SOG', 0))
-                    if sog >= 102.4:
-                        sog = 0   # 102.4 = not available
-                    cog = float(v.get('COG', 0))
-                    if cog >= 360:
-                        cog = 0
-                    tc = int(v.get('TYPE', 0))
-                    name = (v.get('NAME') or mmsi).strip()
+                    sog = float(v.get('speed', 0)) / 10.0   # speed in tenths of knots
+                    cog = float(v.get('course', 0)) / 10.0
+                    heading = v.get('heading', 0)
+                    name = (v.get('name') or mmsi).strip()
 
                     existing = vessel_data.get(mmsi, {})
-                    # Only update if AISHub data is newer or vessel not yet tracked
                     vessel_data[mmsi] = {
                         'mmsi':      mmsi,
-                        'name':      name if name != mmsi else existing.get('name', mmsi),
+                        'name':      name,
                         'lat':       lat,
                         'lon':       lon,
                         'speed':     round(sog, 1),
                         'course':    round(cog, 1),
-                        'type':      AIS_SHIP_TYPES.get(tc, existing.get('type', 'Unknown')),
-                        'type_code': tc if tc else existing.get('type_code', 0),
-                        'military':  (tc == 35),
+                        'type':      existing.get('type', 'Unknown'),
+                        'type_code': existing.get('type_code', 0),
+                        'military':  existing.get('military', False),
                         'flag':      existing.get('flag', ''),
                         'ts':        time.time(),
-                        'src':       'aishub',
+                        'src':       'datadocked',
                     }
                     count += 1
 
                 if count:
                     with cache_lock:
                         cache['vessels']['data'] = list(vessel_data.values())
+                    print(f"[DataDocked] {probe['name']}: {count} vessels")
 
             except Exception as e:
-                print(f"[AISHub] Error: {e}")
-            time.sleep(5)   # small gap between bbox queries
-        time.sleep(75)   # total cycle ~90s (respects 1-min rate limit per bbox)
+                print(f"[DataDocked] Error: {e}")
+            time.sleep(5)
+        time.sleep(595)   # ~10 min between cycles (conserve credits)
 
 # ──────────────────────────────────────────────
 # RSS FEED POLLER
@@ -1904,7 +1902,7 @@ def _startup():
     threading.Thread(target=_aircraft_poller, daemon=True, name='adsb').start()
     threading.Thread(target=_feed_poller,     daemon=True, name='feeds').start()
     threading.Thread(target=_vessel_purger,   daemon=True, name='purger').start()
-    threading.Thread(target=_aishub_poller,   daemon=True, name='aishub').start()
+    threading.Thread(target=_datadocked_poller, daemon=True, name='datadocked').start()
     threading.Thread(target=_pizza_poller,    daemon=True, name='pizza').start()
     threading.Thread(target=_poly_poller,     daemon=True, name='polymarket').start()
     threading.Thread(target=_firms_poller,    daemon=True, name='firms').start()
@@ -1920,8 +1918,8 @@ def _startup():
     print(f"  ADS-B      →  LIVE  (no key required)")
     ais_stat = "LIVE" if AISSTREAM_KEY else "INACTIVE — export AISSTREAM_KEY=<key>"
     print(f"  AIS Ships  →  {ais_stat}")
-    hub_stat = "LIVE" if AISHUB_KEY else "INACTIVE — export AISHUB_KEY=<key>"
-    print(f"  AISHub     →  {hub_stat} (supplementary)")
+    dd_stat = "LIVE (Hormuz satellite AIS)" if DATADOCKED_KEY else "INACTIVE — export DATADOCKED_KEY=<key>"
+    print(f"  DataDocked →  {dd_stat}")
     print(f"  RSS Feeds  →  {len(RSS_FEEDS)} sources, refreshing every 2 min")
     print(f"  Pikud HaOref → LIVE missile alerts (8s polling)")
     print(f"  Telegram   →  {len(TELEGRAM_CHANNELS)} OSINT channels (5min scrape)")
