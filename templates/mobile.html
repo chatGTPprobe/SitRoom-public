@@ -41,13 +41,14 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
 .leaflet-popup-close-button{color:var(--dim)!important;font-size:18px!important;padding:6px!important}
 
 /* ── Layer FABs ── */
-#layer-fabs{position:fixed;right:10px;top:50%;transform:translateY(-60%);z-index:500;display:flex;flex-direction:column;gap:6px}
-.fab{width:44px;height:44px;background:var(--surface-hi);border:none;border-bottom:2px solid var(--outline);
+#layer-fabs{position:fixed;right:6px;top:50%;transform:translateY(-55%);z-index:500;display:flex;flex-direction:column;gap:3px}
+.fab{width:36px;height:36px;background:var(--surface-hi);border:none;border-bottom:2px solid var(--outline);
   display:flex;align-items:center;justify-content:center;color:var(--dim);cursor:pointer;transition:all 0.15s;
   -webkit-tap-highlight-color:transparent}
 .fab:active{transform:scale(0.92)}
 .fab.on{border-bottom-color:var(--cyan);color:var(--cyan);filter:drop-shadow(0 0 4px rgba(0,218,243,0.3))}
-.fab .material-symbols-outlined{font-size:20px}
+.fab .material-symbols-outlined{font-size:17px}
+.fab-sep{width:36px;height:1px;background:var(--outline);opacity:0.3}
 
 /* ── Theater selector ── */
 #theater{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:500;display:flex;gap:1px}
@@ -173,8 +174,22 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
   <button class="fab on" id="fab-oil" onclick="toggleFab('oil')" title="Oil Infra">
     <span class="material-symbols-outlined">oil_barrel</span>
   </button>
+  <div class="fab-sep"></div>
+  <button class="fab" id="fab-cv" onclick="toggleFab('cv')" title="Carriers">
+    <span class="material-symbols-outlined">anchor</span>
+  </button>
   <button class="fab" id="fab-fire" onclick="toggleFab('fire')" title="Thermal">
     <span class="material-symbols-outlined">local_fire_department</span>
+  </button>
+  <button class="fab" id="fab-seismic" onclick="toggleFab('seismic')" title="Seismic">
+    <span class="material-symbols-outlined">earthquake</span>
+  </button>
+  <button class="fab" id="fab-sigpkg" onclick="toggleFab('sigpkg')" title="SIGACT PKG">
+    <span class="material-symbols-outlined">radar</span>
+  </button>
+  <div class="fab-sep"></div>
+  <button class="fab" id="fab-sat" onclick="toggleSat()" title="Satellite View">
+    <span class="material-symbols-outlined">satellite_alt</span>
   </button>
 </div>
 
@@ -255,13 +270,33 @@ satPane.style.opacity = '0.75';
 
 // Layer groups
 const LY = {
-  ac:   L.layerGroup().addTo(map),
-  vs:   L.layerGroup().addTo(map),
-  bs:   L.layerGroup().addTo(map),
-  oil:  L.layerGroup().addTo(map),
-  fire: L.layerGroup(),
+  ac:      L.layerGroup().addTo(map),
+  vs:      L.layerGroup().addTo(map),
+  bs:      L.layerGroup().addTo(map),
+  oil:     L.layerGroup().addTo(map),
+  cv:      L.layerGroup(),
+  fire:    L.layerGroup(),
+  seismic: L.layerGroup(),
+  sigpkg:  L.layerGroup(),
 };
-const LV = {ac:true, vs:true, bs:true, oil:true, fire:false};
+const LV = {ac:true, vs:true, bs:true, oil:true, cv:false, fire:false, seismic:false, sigpkg:false};
+
+// Satellite view toggle
+let satOn = true;
+function toggleSat(){
+  const fab = document.getElementById('fab-sat');
+  satOn = !satOn;
+  if(satOn){
+    blueMarble.addTo(map);
+    satPane.style.display = '';
+    fab.classList.add('on');
+  } else {
+    map.removeLayer(blueMarble);
+    satPane.style.display = 'none';
+    fab.classList.remove('on');
+  }
+}
+document.getElementById('fab-sat').classList.add('on');
 
 // ══════════════════════════════════════
 // LAYER TOGGLES
@@ -439,6 +474,54 @@ async function pollFIRMS(){
 }
 
 // ══════════════════════════════════════
+// SIGACT MAP LAYERS (seismic + packages)
+// ══════════════════════════════════════
+function updateSigactMap(d){
+  LY.seismic.clearLayers();
+  LY.sigpkg.clearLayers();
+  if(!d) return;
+  (d.seismic||[]).forEach(e=>{
+    const col = e.suspicious ? '#ff4400' : '#ffaa00';
+    L.circleMarker([e.lat,e.lon],{radius:Math.max(4,e.mag*2),color:col,fillColor:col,fillOpacity:0.5,weight:1})
+      .bindPopup(`<div style="font-family:'Space Grotesk';font-size:11px;color:${col}">M${e.mag} ${e.place||''}</div>`)
+      .addTo(LY.seismic);
+  });
+  (d.orbiting||[]).forEach(o=>{
+    if(o.lat && o.lon){
+      L.circle([o.lat,o.lon],{radius:(o.radius_km||30)*1000,color:'#ff8800',fillOpacity:0.03,weight:1,dashArray:'4 4'})
+        .addTo(LY.sigpkg);
+    }
+  });
+}
+
+// ══════════════════════════════════════
+// CARRIERS (static positions)
+// ══════════════════════════════════════
+const CARRIERS = [
+  {name:'USS Gerald R. Ford (CVN-78)',    lat:35.52,lon:24.02,  deployed:true, note:'Souda Bay, Crete — repairs'},
+  {name:'USS George Washington (CVN-73)', lat:35.29,lon:139.67, deployed:true, note:'Yokosuka, Japan — 7th Fleet'},
+  {name:'USS Harry S. Truman (CVN-75)',   lat:36.94,lon:-76.33, deployed:false,note:'Norfolk, VA'},
+  {name:'USS Dwight D. Eisenhower (CVN-69)',lat:36.94,lon:-76.33,deployed:false,note:'Norfolk, VA — post Red Sea'},
+  {name:'USS Abraham Lincoln (CVN-72)',   lat:47.55,lon:-122.65,deployed:false,note:'Bremerton, WA'},
+  {name:'USS Carl Vinson (CVN-70)',       lat:32.71,lon:-117.22,deployed:false,note:'San Diego, CA'},
+  {name:'USS Theodore Roosevelt (CVN-71)',lat:32.71,lon:-117.22,deployed:false,note:'San Diego, CA'},
+  {name:'USS Nimitz (CVN-68)',            lat:47.55,lon:-122.65,deployed:false,note:'Bremerton — maintenance'},
+  {name:'USS Ronald Reagan (CVN-76)',     lat:32.71,lon:-117.22,deployed:false,note:'San Diego — maintenance'},
+  {name:'USS George H.W. Bush (CVN-77)', lat:36.94,lon:-76.33, deployed:false,note:'Norfolk, VA'},
+];
+function loadCarriers(){
+  CARRIERS.forEach(cv=>{
+    const col = cv.deployed ? '#00ffff' : '#2a5566';
+    L.circleMarker([cv.lat,cv.lon],{radius:5,color:col,fillColor:col,fillOpacity:0.7,weight:2})
+      .bindPopup(`<div style="font-family:'Space Grotesk';font-size:11px">
+        <div style="color:#00ffff;font-weight:bold">${cv.name}</div>
+        <div style="color:var(--dim);font-size:10px">${cv.note}</div>
+      </div>`)
+      .addTo(LY.cv);
+  });
+}
+
+// ══════════════════════════════════════
 // RSS FEED
 // ══════════════════════════════════════
 async function pollFeed(){
@@ -508,6 +591,7 @@ async function pollSigact(){
     pill.style.color = sigactData.color;
     pill.style.borderColor = sigactData.color;
 
+    updateSigactMap(sigactData);
     if(sigactData.score >= 45){
       document.getElementById('alert-badge').style.display = 'block';
     } else {
@@ -545,6 +629,7 @@ function renderAlerts(){
 // BOOT
 // ══════════════════════════════════════
 loadBases();
+loadCarriers();
 pollAircraft();
 pollVessels();
 pollFeed();

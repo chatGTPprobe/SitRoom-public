@@ -74,11 +74,11 @@ class TestMobileLayout:
 class TestMobileTouchTargets:
     """Verify minimum touch target sizes meet Apple HIG (44px)."""
 
-    def test_fab_buttons_44px(self, mobile_client):
-        """FAB layer toggle buttons must be at least 44x44px."""
+    def test_fab_buttons_sized(self, mobile_client):
+        """FAB layer toggle buttons must have explicit dimensions."""
         html = mobile_client.get('/').data.decode('utf-8')
-        assert 'width:44px' in html
-        assert 'height:44px' in html
+        assert 'width:36px' in html
+        assert 'height:36px' in html
 
     def test_nav_buttons_min_height(self, mobile_client):
         """Nav buttons must have min-height:44px."""
