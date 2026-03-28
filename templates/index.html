@@ -328,7 +328,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
   <div id="map"></div>
 
   <div id="map-controls">
-    <div class="mctrl mctrl-ac" id="mc-ac" onclick="toggleLayer('ac')">&#9650; AIRCRAFT</div>
+    <div class="mctrl" id="mc-satbase" style="border-color:#00ccff;color:#00ccff" onclick="toggleSatBase()">&#9673; VIEWS</div>
+    <div class="mctrl mctrl-ac" id="mc-ac" onclick="toggleLayer('ac')" style="margin-top:6px">&#9650; AIRCRAFT</div>
     <div class="mctrl mctrl-vs" id="mc-vs" onclick="toggleLayer('vs')">&#9670; VESSELS</div>
     <div class="mctrl mctrl-bs" id="mc-bs" onclick="toggleLayer('bs')">&#9724; BASES</div>
     <div class="mctrl" id="mc-oil" style="border-color:#ff6600;color:#ff6600" onclick="toggleLayer('oil')">&#9632; OIL INFRA</div>
@@ -337,7 +338,6 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
     <div class="mctrl off" id="mc-fire"    style="border-color:#ff2200;color:#ff2200" onclick="toggleLayer('fire')">&#9679; THERMAL</div>
     <div class="mctrl off" id="mc-seismic" style="border-color:#ffaa00;color:#ffaa00" onclick="toggleLayer('seismic')">&#9650; SEISMIC</div>
     <div class="mctrl off" id="mc-sigpkg"  style="border-color:#ff8800;color:#ff8800" onclick="toggleLayer('sigpkg')">&#9671; SIGACT PKG</div>
-    <div class="mctrl" id="mc-satbase" style="border-color:#00ccff;color:#00ccff" onclick="toggleSatBase()">SATELLITE</div>
     <div class="mctrl off" id="mc-cctv"  style="border-color:#ff88cc;color:#ff88cc" onclick="toggleCctvMode()">CCTV</div>
     <div class="mctrl off" id="mc-buoy" style="border-color:#00ddff;color:#00ddff" onclick="toggleBuoyCams()">BUOY CAMS</div>
     {% if sat_scan %}<div class="mctrl off" id="mc-probe" style="border-color:#44dd88;color:#44dd88" onclick="toggleProbeMode()">SAT SCAN</div>{% endif %}
@@ -414,7 +414,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 <!-- WINDY OVERLAY -->
 <!-- Base layer picker panel -->
 <div id="base-layer-panel" style="display:none;position:absolute;top:8px;left:254px;width:300px;z-index:950;background:rgba(7,12,18,0.97);border:1px solid #336644;pointer-events:all">
-  <div style="padding:7px 10px;border-bottom:1px solid #1a2a1a;color:#88ccaa;font-size:11px;font-family:monospace;letter-spacing:2px;font-weight:bold">MAP LAYERS</div>
+  <div style="padding:7px 10px;border-bottom:1px solid #1a2a1a;color:#00ccff;font-size:11px;font-family:monospace;letter-spacing:2px;font-weight:bold">&#9673; VIEWS</div>
   <div style="padding:7px 10px;border-bottom:1px solid #1a2a1a">
     <div style="color:#88aa88;font-size:10px;font-family:monospace;margin-bottom:5px;letter-spacing:1px">BASE MAP</div>
     <div id="base-layer-bar" style="display:flex;flex-wrap:wrap;gap:4px"></div>
