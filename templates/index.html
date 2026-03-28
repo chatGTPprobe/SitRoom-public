@@ -330,6 +330,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
     <div class="mctrl" id="mc-cv"  style="border-color:#00ffff;color:#00ffff" onclick="toggleLayer('cv')">&#9758; CARRIERS</div>
     <div class="mctrl" id="mc-oil" style="border-color:#ff6600;color:#ff6600" onclick="toggleLayer('oil')">&#9632; OIL INFRA</div>
     <div class="mctrl off" id="mc-satbase" style="border-color:#44dd88;color:#44dd88" onclick="toggleSatBase()">SATELLITE</div>
+    <div class="mctrl off" id="mc-windy"   style="border-color:#446688;color:#446688" onclick="toggleWindy()">WINDY OFF</div>
     <div class="mctrl" id="mc-fire"    style="border-color:#ff2200;color:#ff2200" onclick="toggleLayer('fire')">&#9679; THERMAL</div>
     <div class="mctrl" id="mc-seismic" style="border-color:#ffaa00;color:#ffaa00" onclick="toggleLayer('seismic')">&#9650; SEISMIC</div>
     <div class="mctrl" id="mc-sigpkg"  style="border-color:#ff8800;color:#ff8800" onclick="toggleLayer('sigpkg')">&#9671; SIGACT PKG</div>
@@ -402,7 +403,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 
 <!-- WINDY OVERLAY -->
 <!-- Base layer picker panel -->
-<div id="base-layer-panel" style="display:none;position:absolute;top:8px;left:120px;width:240px;z-index:950;background:rgba(7,12,18,0.95);border:1px solid #224433;pointer-events:all">
+<div id="base-layer-panel" style="display:none;position:absolute;top:8px;left:158px;width:240px;z-index:950;background:rgba(7,12,18,0.95);border:1px solid #224433;pointer-events:all">
   <div style="padding:5px 8px;border-bottom:1px solid #1a2a1a;color:#446644;font-size:9px;font-family:monospace;letter-spacing:1px">MAP LAYERS</div>
   <div style="padding:5px 8px;border-bottom:1px solid #1a2a1a">
     <div style="color:#335533;font-size:9px;font-family:monospace;margin-bottom:4px">BASE</div>
@@ -743,11 +744,11 @@ function toggleWindy(){
       const on = b.dataset.ov === windyOverlay;
       b.style.opacity=on?'1':'0.35'; b.style.borderColor=on?'#44aaff':'#224466'; b.style.color=on?'#88ccff':'#446688';
     });
-    btn.classList.remove('off'); btn.textContent='🌀 WINDY ON';
+    btn.classList.remove('off'); btn.textContent='WINDY ON';
   } else {
     panel.style.display = 'none';
     document.getElementById('windy-frame').src = '';
-    btn.classList.add('off'); btn.textContent='🌊 WINDY';
+    btn.classList.add('off'); btn.textContent='WINDY OFF';
     // reset all overlay buttons, highlight OFF
     document.querySelectorAll('.windy-lyr-btn2').forEach(b=>{
       const isOff = b.dataset.ov === '';

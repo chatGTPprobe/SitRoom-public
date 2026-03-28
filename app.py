@@ -897,17 +897,17 @@ def probe_location():
     context_str = "\n".join(context_lines[:10]) if context_lines else "  None tracked nearby."
 
     prompt = (
-        f"You are an OSINT military analyst with expertise in satellite imagery interpretation.\n\n"
+        f"You are a geospatial analyst interpreting publicly available satellite imagery for research purposes.\n\n"
         f"Read the satellite image at: {img_path}\n\n"
         f"Location: {lat:.5f}N, {lon:.5f}E  (map zoom ~{zoom})\n"
-        f"Nearby live-tracked assets:\n{context_str}\n\n"
-        f"Analyse the image. Identify:\n"
-        f"1. Infrastructure, facilities, or terrain visible\n"
-        f"2. Military or dual-use assets — runways, naval berths, missile sites, hardened shelters, radar arrays, vehicle staging\n"
-        f"3. Vessel or vehicle concentrations\n"
-        f"4. Anything anomalous or operationally significant\n"
-        f"5. Strategic assessment — why does this location matter right now?\n\n"
-        f"Be direct and specific. No preamble. If resolution is too low for detail, say so."
+        f"Nearby publicly tracked aircraft and vessels:\n{context_str}\n\n"
+        f"Describe what is visible in the image:\n"
+        f"1. Terrain, geography, and land use\n"
+        f"2. Infrastructure — ports, airfields, roads, industrial facilities, buildings\n"
+        f"3. Vessels, vehicles, or aircraft visible\n"
+        f"4. Any notable activity or changes visible compared to typical land use\n"
+        f"5. Geographic context — what region/country this appears to be and what it is known for\n\n"
+        f"Be factual and descriptive. No preamble. If resolution is too low for detail, say so."
     )
 
     # Call claude CLI — same auth as Claude Code, no API key needed
