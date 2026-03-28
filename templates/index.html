@@ -257,8 +257,9 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 }
 .cc-btn{
   padding:4px 9px;font-size:10px;letter-spacing:1px;cursor:pointer;
-  border:1px solid;background:rgba(7,12,18,0.88);transition:all 0.2s;
+  border:1px solid;background:rgba(7,12,18,0.88);transition:opacity 0.2s;
   font-family:'Courier New',monospace;user-select:none;
+  white-space:nowrap;box-sizing:border-box;width:110px;text-align:center;
 }
 .cc-btn.off{opacity:0.25}
 
@@ -346,13 +347,14 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 
   <!-- Country highlight toggles (top-right of map) -->
   <div class="country-controls" id="country-controls">
-    <div class="cc-btn on" id="cc-iran"   style="border-color:#ff3a3a;color:#ff3a3a" onclick="toggleCountry('iran')">&#9632; IRAN</div>
-    <div class="cc-btn on" id="cc-usa"    style="border-color:#4a9eff;color:#4a9eff" onclick="toggleCountry('usa')">&#9632; USA</div>
-    <div class="cc-btn off" id="cc-israel" style="border-color:#aaaaff;color:#aaaaff" onclick="toggleCountry('israel')">&#9632; ISRAEL</div>
-    <div class="cc-btn off" id="cc-saudi"  style="border-color:#44cc88;color:#44cc88" onclick="toggleCountry('saudi')">&#9632; SAUDI</div>
-    <div class="cc-btn off" id="cc-iraq"   style="border-color:#ffaa00;color:#ffaa00" onclick="toggleCountry('iraq')">&#9632; IRAQ</div>
-    <div class="cc-btn off" id="cc-russia" style="border-color:#cc4444;color:#cc4444" onclick="toggleCountry('russia')">&#9632; RUSSIA</div>
-    <div class="cc-btn off" id="cc-china"  style="border-color:#ff6666;color:#ff6666" onclick="toggleCountry('china')">&#9632; CHINA</div>
+    <div class="cc-btn off" id="cc-australia" style="border-color:#33ddaa;color:#33ddaa" onclick="toggleCountry('australia')">&#9632; AUSTRALIA</div>
+    <div class="cc-btn on"  id="cc-usa"       style="border-color:#33bbff;color:#33bbff" onclick="toggleCountry('usa')">&#9632; USA</div>
+    <div class="cc-btn on"  id="cc-iran"      style="border-color:#ff3333;color:#ff3333" onclick="toggleCountry('iran')">&#9632; IRAN</div>
+    <div class="cc-btn off" id="cc-israel"    style="border-color:#8866ff;color:#8866ff" onclick="toggleCountry('israel')">&#9632; ISRAEL</div>
+    <div class="cc-btn off" id="cc-saudi"     style="border-color:#ffcc00;color:#ffcc00" onclick="toggleCountry('saudi')">&#9632; SAUDI</div>
+    <div class="cc-btn off" id="cc-iraq"      style="border-color:#ff8833;color:#ff8833" onclick="toggleCountry('iraq')">&#9632; IRAQ</div>
+    <div class="cc-btn off" id="cc-russia"    style="border-color:#ff44aa;color:#ff44aa" onclick="toggleCountry('russia')">&#9632; RUSSIA</div>
+    <div class="cc-btn off" id="cc-china"     style="border-color:#aa44ff;color:#aa44ff" onclick="toggleCountry('china')">&#9632; CHINA</div>
   </div>
 
   <div id="map-stats">
@@ -699,11 +701,11 @@ map.on('mouseup', function(e){
   const bounds = L.latLngBounds(probeStartLL, e.latlng);
   const sw = bounds.getSouthWest(), ne = bounds.getNorthEast();
   const center = bounds.getCenter();
-  const minSpan = 0.005;
+  const minSpan = 0.00005;  // ~5m — only expand if it's literally a single-pixel click
 
   if(Math.abs(ne.lat - sw.lat) < minSpan && Math.abs(ne.lng - sw.lng) < minSpan){
-    // Tiny drag / accidental click — use small fixed box
-    const d = 0.02;
+    // True accidental click with no drag — use tiny default box
+    const d = 0.001;
     runProbe(center.lat, center.lng, center.lat-d, center.lng-d, center.lat+d, center.lng+d);
   } else {
     runProbe(center.lat, center.lng, sw.lat, sw.lng, ne.lat, ne.lng);
@@ -1832,13 +1834,14 @@ async function pollSigact(){
 // COUNTRY HIGHLIGHTS
 // ═══════════════════════════════════════════
 const COUNTRY_STYLES = {
-  iran:   {color:'#ff3a3a', fillColor:'#ff2200', fillOpacity:0.12, weight:1.5},
-  usa:    {color:'#4a9eff', fillColor:'#1155ff', fillOpacity:0.08, weight:1.5},
-  israel: {color:'#aaaaff', fillColor:'#6666ff', fillOpacity:0.15, weight:1.5},
-  saudi:  {color:'#44cc88', fillColor:'#228855', fillOpacity:0.10, weight:1.5},
-  iraq:   {color:'#ffaa00', fillColor:'#cc7700', fillOpacity:0.12, weight:1.5},
-  russia: {color:'#cc4444', fillColor:'#aa2222', fillOpacity:0.08, weight:1.5},
-  china:  {color:'#ff6666', fillColor:'#cc2222', fillOpacity:0.08, weight:1.5},
+  australia: {color:'#33ddaa', fillColor:'#11aa77', fillOpacity:0.08, weight:1.5},
+  usa:       {color:'#33bbff', fillColor:'#1188cc', fillOpacity:0.08, weight:1.5},
+  iran:      {color:'#ff3333', fillColor:'#cc1111', fillOpacity:0.12, weight:1.5},
+  israel:    {color:'#8866ff', fillColor:'#5533cc', fillOpacity:0.12, weight:1.5},
+  saudi:     {color:'#ffcc00', fillColor:'#cc9900', fillOpacity:0.10, weight:1.5},
+  iraq:      {color:'#ff8833', fillColor:'#cc5500', fillOpacity:0.12, weight:1.5},
+  russia:    {color:'#ff44aa', fillColor:'#cc1177', fillOpacity:0.08, weight:1.5},
+  china:     {color:'#aa44ff', fillColor:'#7711cc', fillOpacity:0.08, weight:1.5},
 };
 
 const countryLayers = {};

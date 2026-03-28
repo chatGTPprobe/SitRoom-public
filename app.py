@@ -58,18 +58,24 @@ WINDY_MAP_KEY   = os.getenv('WINDY_MAP_KEY', '')      # Map Forecast tiles
 WINDY_POINT_KEY = os.getenv('WINDY_POINT_KEY', '')    # Point Forecast
 
 RSS_FEEDS = [
-    {"name": "USNI News",    "url": "https://news.usni.org/feed",                                                                               "priority": "high"},
-    {"name": "CENTCOM",      "url": "https://www.centcom.mil/RSS/",                                                                             "priority": "high"},
-    {"name": "Pentagon",     "url": "https://www.defense.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=945&max=10",                  "priority": "high"},
-    {"name": "State Dept",   "url": "https://www.state.gov/rss-feeds/press-releases/",                                                         "priority": "high"},
-    {"name": "Reuters",      "url": "https://feeds.reuters.com/reuters/topNews",                                                                "priority": "medium"},
-    {"name": "AP News",      "url": "https://apnews.com/index.rss",                                                                            "priority": "medium"},
-    {"name": "BBC Mid East", "url": "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml",                                                  "priority": "medium"},
-    {"name": "Al Jazeera",   "url": "https://www.aljazeera.com/xml/rss/all.xml",                                                               "priority": "medium"},
-    {"name": "Naval News",   "url": "https://www.navalnews.com/feed/",                                                                         "priority": "medium"},
-    {"name": "Defense News", "url": "https://www.defensenews.com/arc/outboundfeeds/rss/?outputType=xml",                                        "priority": "medium"},
-    {"name": "War Zone",     "url": "https://www.thedrive.com/the-war-zone/rss",                                                               "priority": "medium"},
-    {"name": "NYT Mid East", "url": "https://rss.nytimes.com/services/xml/rss/nyt/MiddleEast.xml",                                             "priority": "low"},
+    {"name": "USNI News",       "url": "https://news.usni.org/feed",                                                                               "priority": "high"},
+    {"name": "CENTCOM",         "url": "https://www.centcom.mil/RSS/",                                                                             "priority": "high"},
+    {"name": "Pentagon",        "url": "https://www.defense.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=945&max=10",                  "priority": "high"},
+    {"name": "State Dept",      "url": "https://www.state.gov/rss-feeds/press-releases/",                                                         "priority": "high"},
+    {"name": "Iran Intl",       "url": "https://www.iranintl.com/en/rss",                                                                         "priority": "high"},
+    {"name": "Times of Israel", "url": "https://www.timesofisrael.com/feed/",                                                                     "priority": "high"},
+    {"name": "Jerusalem Post",  "url": "https://www.jpost.com/rss/rssfeedsfrontpage.aspx",                                                        "priority": "high"},
+    {"name": "Reuters",         "url": "https://feeds.reuters.com/reuters/topNews",                                                               "priority": "medium"},
+    {"name": "AP News",         "url": "https://apnews.com/index.rss",                                                                            "priority": "medium"},
+    {"name": "BBC Mid East",    "url": "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml",                                                  "priority": "medium"},
+    {"name": "Al Jazeera",      "url": "https://www.aljazeera.com/xml/rss/all.xml",                                                               "priority": "medium"},
+    {"name": "Middle East Eye", "url": "https://www.middleeasteye.net/rss",                                                                       "priority": "medium"},
+    {"name": "Naval News",      "url": "https://www.navalnews.com/feed/",                                                                         "priority": "medium"},
+    {"name": "Defense News",    "url": "https://www.defensenews.com/arc/outboundfeeds/rss/?outputType=xml",                                        "priority": "medium"},
+    {"name": "War Zone",        "url": "https://www.thedrive.com/the-war-zone/rss",                                                               "priority": "medium"},
+    {"name": "Breaking Defense","url": "https://breakingdefense.com/feed/",                                                                       "priority": "medium"},
+    {"name": "ISW",             "url": "https://www.understandingwar.org/feeds/all",                                                              "priority": "medium"},
+    {"name": "NYT Mid East",    "url": "https://rss.nytimes.com/services/xml/rss/nyt/MiddleEast.xml",                                             "priority": "low"},
 ]
 
 KEYWORDS = [
@@ -80,6 +86,8 @@ KEYWORDS = [
     'sanctions', 'nuclear', 'israel', 'middle east', 'arabian', 'persian',
     'tanker', 'oil', 'drone', 'attack', 'irgc', 'revolutionary guard',
     'mine', 'blockade', 'war', 'conflict', 'escalat', 'threat', 'retaliat',
+    'houthi', 'yemen', 'intercept', 'intercepted', 'launched', 'ballistic',
+    'red sea', 'bab al-mandeb', 'hezbollah', 'hamas', 'gaza', 'strike',
     'strike', 'bomb', 'explosion', 'combat', 'forces', 'hostil', 'aggress',
     '5th fleet', 'bahrain', 'qatar', 'oman', 'uae', 'saudi',
 ]
@@ -829,6 +837,7 @@ COUNTRY_CODES = {
     'russia':       'RUS',
     'china':        'CHN',
     'pakistan':     'PAK',
+    'australia':    'AUS',
 }
 
 geojson_cache = {}
