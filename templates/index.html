@@ -147,7 +147,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 .mctrl-vs{border-color:var(--blue);  color:var(--blue)}
 .mctrl-bs{border-color:var(--green); color:var(--green)}
 .mctrl-mk{border-color:var(--orange);color:var(--orange)}
-.mctrl.off{opacity:0.28}
+.mctrl.off{opacity:0.55}
+.mctrl:not(.off){font-weight:bold}
 
 #map-stats{
   position:absolute;bottom:8px;left:8px;z-index:500;
@@ -262,7 +263,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
   font-family:'Courier New',monospace;user-select:none;
   white-space:nowrap;box-sizing:border-box;width:110px;text-align:center;
 }
-.cc-btn.off{opacity:0.25}
+.cc-btn.off{opacity:0.55}
+.cc-btn:not(.off){font-weight:bold}
 
 /* ── NO-KEY NOTICE ── */
 .notice{
@@ -377,7 +379,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
     <div class="tab" onclick="switchTab('sea',this)">SEA</div>
     <div class="tab pizza-tab" onclick="switchTab('pizza',this)">PIZZA</div>
     <div class="tab" onclick="switchTab('log',this)">LOG</div>
-    {% if sat_scan %}<div class="tab probe-tab" id="probe-tab" onclick="switchTab('probe',this)">SAT SCAN</div>{% endif %}
+    {% if sat_scan %}<div class="tab probe-tab" id="probe-tab" onclick="switchTab('probe',this)">SCAN</div>{% endif %}
   </div>
   <div id="pane-news"   class="tabpane on"></div>
   <div id="pane-sigact" class="tabpane"></div>
@@ -1717,8 +1719,16 @@ function showAlert(msg){
   const el = document.getElementById('alert');
   el.innerHTML = msg;
   el.style.display='block';
+  // Push map controls down so banner doesn't overlap buttons
+  const bannerH = el.offsetHeight || 30;
+  document.getElementById('map-controls').style.top = (8 + bannerH) + 'px';
+  document.getElementById('country-controls').style.top = (8 + bannerH) + 'px';
   if(alertTimer) clearTimeout(alertTimer);
-  alertTimer = setTimeout(()=>el.style.display='none', 15000);
+  alertTimer = setTimeout(()=>{
+    el.style.display='none';
+    document.getElementById('map-controls').style.top = '8px';
+    document.getElementById('country-controls').style.top = '8px';
+  }, 15000);
 }
 
 function updateClock(){

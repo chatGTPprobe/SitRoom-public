@@ -1628,6 +1628,41 @@ def api_sigact():
     return jsonify(data)
 
 # ──────────────────────────────────────────────
+# HEALTH CHECK
+# ──────────────────────────────────────────────
+@app.route('/api/health')
+def api_health():
+    """Return the operational status of every data source.
+
+    Designed for automated health monitoring and the test suite.
+    Returns a JSON object with an overall 'status' ('ok' or 'degraded'),
+    a 'sources' list, and a Unix 'ts' timestamp.
+    """
+    with cache_lock:
+        ac_ts   = cache['aircraft'].get('ts', 0)
+        vs_ts   = cache['vessels'].get('ts', 0)
+        feed_ts = cache['feed'].get('ts', 0)
+        ais_ok  = cache['vessels']['ais_active']
+    seismic_ts = seismic_cache.get('ts', 0)
+
+    now = time.time()
+    sources = [
+        {'name': 'ADS-B',     'status': 'ok' if now - ac_ts < 60 else 'stale',    'last_update': ac_ts},
+        {'name': 'AIS',       'status': 'ok' if ais_ok else 'inactive',            'last_update': vs_ts},
+        {'name': 'RSS Feeds', 'status': 'ok' if now - feed_ts < 300 else 'stale',  'last_update': feed_ts},
+        {'name': 'Seismic',   'status': 'ok' if now - seismic_ts < 600 else 'stale','last_update': seismic_ts},
+        {'name': 'FIRMS',     'status': 'configured' if FIRMS_KEY else 'no_key',   'last_update': 0},
+        {'name': 'Windy',     'status': 'configured' if WINDY_KEY else 'no_key',   'last_update': 0},
+        {'name': 'SAT SCAN',  'status': 'enabled' if SAT_SCAN_ENABLED else 'disabled', 'last_update': 0},
+    ]
+    overall = (
+        'ok'
+        if all(s['status'] in ('ok', 'configured', 'disabled', 'inactive') for s in sources)
+        else 'degraded'
+    )
+    return jsonify({'status': overall, 'sources': sources, 'ts': now})
+
+# ──────────────────────────────────────────────
 # STARTUP
 # ──────────────────────────────────────────────
 # ──────────────────────────────────────────────
