@@ -2,7 +2,7 @@
 
 Real-time OSINT dashboard tracking aircraft, vessels, thermal anomalies, seismic events, and open-source intelligence feeds across the Persian Gulf and Taiwan Strait.
 
-![Dashboard](https://img.shields.io/badge/status-live-brightgreen) ![Python](https://img.shields.io/badge/python-3.8+-blue)
+![Dashboard](https://img.shields.io/badge/status-live-brightgreen) ![Python](https://img.shields.io/badge/python-3.8+-blue) ![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)
 
 ---
 
@@ -106,4 +106,19 @@ pip install -r requirements.txt
 | USGS | Global (filtered to conflict zones) | 5 min |
 | Windy | Global | Forecast tiles |
 | NDBC Buoys | Persian Gulf region | 30 min |
-| RSS feeds | Global | 5 min |
+| RSS feeds | Global (21 sources) | 2 min |
+| Pikud HaOref | Israel missile alerts | 8 sec |
+| Telegram OSINT | 5 channels | 5 min |
+| Reddit | r/worldnews, r/geopolitics, r/CredibleDefense | 2 min |
+
+---
+
+## License
+
+This project is licensed under **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)**.
+
+- Free to use, share, and adapt with attribution
+- **Commercial use requires explicit written permission** from the author
+- See [LICENSE](LICENSE) for full terms
+
+For commercial licensing: open an issue or contact via [GitHub](https://github.com/chatGTPprobe/SitRoom)
