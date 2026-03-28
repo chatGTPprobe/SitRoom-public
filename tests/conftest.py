@@ -77,6 +77,20 @@ def app_client():
 
 
 @pytest.fixture(scope='session')
+def mobile_client(app_client):
+    """
+    Wraps app_client to send requests with a mobile User-Agent header.
+    Returns a helper that calls app_client.get() with the mobile UA set.
+    """
+    class MobileClient:
+        MOBILE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+        def get(self, path, **kwargs):
+            kwargs.setdefault('headers', {})['User-Agent'] = self.MOBILE_UA
+            return app_client.get(path, **kwargs)
+    return MobileClient()
+
+
+@pytest.fixture(scope='session')
 def app_client_probe():
     """
     Flask test client with SAT_SCAN_ENABLED=True.

@@ -89,9 +89,9 @@ class TestCoreUiElements:
         assert 'SIGACT' in html
 
     def test_situation_room_in_title(self, app_client):
-        """Page title must include 'SITUATION ROOM'."""
+        """Page title must include 'SitRoom'."""
         html = app_client.get('/').data.decode('utf-8', errors='replace')
-        assert 'SITUATION ROOM' in html
+        assert 'SitRoom' in html
 
 
 # ──────────────────────────────────────────────

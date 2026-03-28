@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "on-primary-fixed-variant": "#004f58",
+                        "on-primary-container": "#00626e",
+                        "on-background": "#e1e2e7",
+                        "error-container": "#93000a",
+                        "surface-variant": "#323539",
+                        "surface-tint": "#00daf3",
+                        "on-primary-fixed": "#001f24",
+                        "outline": "#849396",
+                        "secondary": "#ffcf8f",
+                        "primary-fixed-dim": "#00daf3",
+                        "on-secondary-fixed": "#291800",
+                        "on-tertiary-fixed-variant": "#920021",
+                        "error": "#ffb4ab",
+                        "surface-container-low": "#191c1f",
+                        "on-error-container": "#ffdad6",
+                        "on-error": "#690005",
+                        "surface-container-highest": "#323539",
+                        "primary": "#c3f5ff",
+                        "on-secondary-container": "#684300",
+                        "tertiary-fixed": "#ffdad9",
+                        "surface-dim": "#111417",
+                        "on-surface": "#e1e2e7",
+                        "tertiary-fixed-dim": "#ffb3b3",
+                        "background": "#111417",
+                        "surface-bright": "#37393d",
+                        "on-secondary": "#452b00",
+                        "primary-container": "#00e5ff",
+                        "inverse-on-surface": "#2e3134",
+                        "inverse-primary": "#006875",
+                        "surface": "#111417",
+                        "tertiary-container": "#ffc1c0",
+                        "secondary-container": "#feaa00",
+                        "on-surface-variant": "#bac9cc",
+                        "on-tertiary": "#680014",
+                        "surface-container": "#1d2023",
+                        "on-secondary-fixed-variant": "#624000",
+                        "on-tertiary-fixed": "#400009",
+                        "tertiary": "#ffe7e6",
+                        "on-tertiary-container": "#b4002b",
+                        "surface-container-high": "#282a2e",
+                        "outline-variant": "#3b494c",
+                        "primary-fixed": "#9cf0ff",
+                        "inverse-surface": "#e1e2e7",
+                        "on-primary": "#00363d",
+                        "surface-container-lowest": "#0c0e12",
+                        "secondary-fixed": "#ffddb3",
+                        "secondary-fixed-dim": "#ffb950"
+                    },
+                    fontFamily: {
+                        "headline": ["Space Grotesk"],
+                        "body": ["Inter"],
+                        "label": ["Space Grotesk"]
+                    },
+                    borderRadius: {"DEFAULT": "0px", "lg": "0px", "xl": "0px", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            font-size: 20px;
+        }
+        .glow-cyan { filter: drop-shadow(0 0 4px rgba(0, 218, 243, 0.4)); }
+        .glow-amber { filter: drop-shadow(0 0 4px rgba(255, 191, 0, 0.4)); }
+        .glow-red { filter: drop-shadow(0 0 4px rgba(180, 0, 43, 0.4)); }
+        body { background-color: #111417; overflow: hidden; }
+        .map-container { height: 100vh; width: 100vw; position: relative; }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="font-body text-on-surface">
+<!-- Top Navigation Bar (Shared Component) -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-4 h-14 bg-[#111417]/80 backdrop-blur-md border-b border-[#3b494c]/20">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#c3f5ff]" data-icon="security">security</span>
+<h1 class="font-['Space_Grotesk'] uppercase tracking-widest text-lg font-bold text-[#c3f5ff] drop-shadow-[0_0_3px_rgba(0,218,243,0.3)]">SITREP GLOBAL</h1>
+</div>
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[#323539] hover:text-[#c3f5ff] transition-colors" data-icon="sensors">sensors</span>
+</div>
+</header>
+<!-- Main Content Canvas: Tactical Map -->
+<main class="map-container pt-14 pb-16">
+<!-- Background Map (Simulated via descriptive background) -->
+<div class="absolute inset-0 z-0 bg-surface-container-lowest" data-alt="Dark topographical military map with digital grid lines, dark navy and charcoal tones, tactical interface aesthetics" data-location="Persian Gulf" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuAMVXZLbwYT19h8a7f0RAGFn8fAmrXdrIXNqKb-XmDw0oI_HSg6iezNbrvUlHXLTSSh5LSHF13_MarIZZ9Og1hduE19Q6D18zTpz5sYQmqmOs19qIVaeJhS6cMXFg-PnUHTlCIhw9cPoYaeSPs4pVZmW2KmgXze8ouau7dVFBTdjNSYYd1-qCFqh3WJELgCCrLN4n8CJcnNMh45UfFG6KM0x4QrKvX2eJrt9bSjqoyg4-waoELqOf9JeHayyBBrDkTs4YUU8HysLh4'); background-size: cover; background-position: center; opacity: 0.4;">
+</div>
+<!-- Map Layer: Markers -->
+<div class="absolute inset-0 z-10 pointer-events-none">
+<!-- Aircraft Marker (Triangle) -->
+<div class="absolute top-1/3 left-1/4 flex flex-col items-center pointer-events-auto">
+<div class="w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-b-[14px] border-b-primary-fixed-dim glow-cyan"></div>
+<div class="mt-1 bg-surface-container-high/80 backdrop-blur-sm px-1 py-0.5 border border-outline-variant/20">
+<span class="font-label text-[10px] text-primary-fixed-dim uppercase font-bold tracking-tighter">F-35C [TX-09]</span>
+</div>
+</div>
+<!-- Vessel Marker (Diamond) -->
+<div class="absolute bottom-1/4 right-1/3 flex flex-col items-center pointer-events-auto">
+<div class="w-4 h-4 bg-secondary rotate-45 border border-on-secondary glow-amber"></div>
+<div class="mt-2 bg-surface-container-high/80 backdrop-blur-sm px-1 py-0.5 border border-outline-variant/20">
+<span class="font-label text-[10px] text-secondary uppercase font-bold tracking-tighter">CVN-78 [G.FORD]</span>
+</div>
+</div>
+<!-- Infrastructure Marker (Circle) -->
+<div class="absolute top-1/2 right-1/4 flex flex-col items-center pointer-events-auto">
+<div class="w-4 h-4 rounded-full border-2 border-on-tertiary-container bg-transparent flex items-center justify-center glow-red">
+<div class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></div>
+</div>
+<div class="mt-2 bg-surface-container-high/80 backdrop-blur-sm px-1 py-0.5 border border-outline-variant/20">
+<span class="font-label text-[10px] text-on-tertiary-container uppercase font-bold tracking-tighter">RADAR SITE ALPHA</span>
+</div>
+</div>
+</div>
+<!-- Theater Selector (Top Aligned) -->
+<div class="absolute top-16 left-1/2 -translate-x-1/2 z-20 w-[90%] flex justify-center">
+<div class="flex items-center gap-1 bg-surface-container-high/90 backdrop-blur-md px-4 py-2 border border-outline-variant/30 shadow-2xl">
+<span class="font-label text-[10px] text-outline uppercase tracking-widest font-bold">THEATER:</span>
+<span class="font-label text-xs text-primary-fixed-dim font-bold uppercase tracking-tight flex items-center gap-2">
+                    PERSIAN GULF
+                    <span class="material-symbols-outlined text-xs" data-icon="expand_more">expand_more</span>
+</span>
+</div>
+</div>
+<!-- Floating Action Buttons (Layers) -->
+<div class="absolute right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2">
+<button class="w-10 h-10 bg-surface-container-high border-b-2 border-primary-fixed-dim flex items-center justify-center text-primary-fixed-dim shadow-lg">
+<span class="material-symbols-outlined" data-icon="airplanemode_active">airplanemode_active</span>
+</button>
+<button class="w-10 h-10 bg-surface-container-high border-b-2 border-outline-variant flex items-center justify-center text-outline shadow-lg">
+<span class="material-symbols-outlined" data-icon="directions_boat">directions_boat</span>
+</button>
+<button class="w-10 h-10 bg-surface-container-high border-b-2 border-outline-variant flex items-center justify-center text-outline shadow-lg">
+<span class="material-symbols-outlined" data-icon="factory">factory</span>
+</button>
+<button class="w-10 h-10 bg-surface-container-high border-b-2 border-outline-variant flex items-center justify-center text-outline shadow-lg">
+<span class="material-symbols-outlined" data-icon="thermostat">thermostat</span>
+</button>
+</div>
+<!-- Bottom-Docked Mini-Metrics Bar -->
+<div class="absolute bottom-16 left-0 w-full z-20 px-2 py-2 flex gap-1 overflow-x-auto no-scrollbar bg-gradient-to-t from-background to-transparent">
+<div class="flex-shrink-0 bg-surface-container-high/60 backdrop-blur-sm border-l-2 border-primary-fixed-dim p-2 min-w-[90px]">
+<p class="font-label text-[9px] text-outline uppercase font-bold">AIRCRAFT</p>
+<p class="font-headline text-lg text-primary-fixed-dim font-bold leading-none mt-1">895</p>
+</div>
+<div class="flex-shrink-0 bg-surface-container-high/60 backdrop-blur-sm border-l-2 border-on-tertiary-container p-2 min-w-[90px]">
+<p class="font-label text-[9px] text-outline uppercase font-bold">MILITARY</p>
+<div class="flex items-baseline gap-1 mt-1">
+<p class="font-headline text-lg text-on-tertiary-container font-bold leading-none">2</p>
+<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container animate-pulse"></span>
+</div>
+</div>
+<div class="flex-shrink-0 bg-surface-container-high/60 backdrop-blur-sm border-l-2 border-secondary p-2 min-w-[90px]">
+<p class="font-label text-[9px] text-outline uppercase font-bold">VESSELS</p>
+<p class="font-headline text-lg text-secondary font-bold leading-none mt-1">361</p>
+</div>
+<div class="flex-shrink-0 bg-surface-container-high/60 backdrop-blur-sm border-l-2 border-primary p-2 min-w-[90px]">
+<p class="font-label text-[9px] text-outline uppercase font-bold">HOT INTEL</p>
+<p class="font-headline text-lg text-primary font-bold leading-none mt-1">98</p>
+</div>
+</div>
+</main>
+<!-- Bottom Navigation Bar (Shared Component) -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center h-16 pb-safe bg-[#111417] border-t border-[#3b494c]/20 border-t-2 border-[#00daf3]">
+<!-- Active: MAP -->
+<a class="flex flex-col items-center justify-center text-[#00daf3] drop-shadow-[0_0_5px_rgba(0,218,243,0.4)]" href="#">
+<span class="material-symbols-outlined" data-icon="map" data-weight="fill" style="font-variation-settings: 'FILL' 1;">map</span>
+<span class="font-['Space_Grotesk'] uppercase text-[10px] tracking-widest font-bold">MAP</span>
+</a>
+<a class="flex flex-col items-center justify-center text-[#323539] hover:bg-[#323539]/10 transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="description">description</span>
+<span class="font-['Space_Grotesk'] uppercase text-[10px] tracking-widest font-bold">INTEL</span>
+</a>
+<a class="flex flex-col items-center justify-center text-[#323539] hover:bg-[#323539]/10 transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="account_tree">account_tree</span>
+<span class="font-['Space_Grotesk'] uppercase text-[10px] tracking-widest font-bold">ASSETS</span>
+</a>
+<a class="flex flex-col items-center justify-center text-[#323539] hover:bg-[#323539]/10 transition-colors" href="#">
+<div class="relative">
+<span class="material-symbols-outlined" data-icon="notification_important">notification_important</span>
+<span class="absolute -top-1 -right-1 w-2 h-2 bg-on-tertiary-container rounded-full"></span>
+</div>
+<span class="font-['Space_Grotesk'] uppercase text-[10px] tracking-widest font-bold">ALERTS</span>
+</a>
+</nav>
+<!-- Interface Overlay: Status -->
+<div class="fixed top-16 left-4 z-40 pointer-events-none">
+<div class="bg-surface-container-high/40 backdrop-blur-md px-2 py-1 border-l-2 border-primary-fixed-dim">
+<div class="flex items-center gap-2">
+<div class="w-1.5 h-1.5 rounded-full bg-primary-fixed-dim"></div>
+<span class="font-label text-[10px] text-primary font-bold tracking-widest uppercase">UP-LINK: STABLE</span>
+</div>
+</div>
+</div>
+</body></html>

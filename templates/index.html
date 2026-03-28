@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SITREP // PERSIAN GULF SITUATION ROOM</title>
+<title>SitRoom.Info</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -25,7 +25,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 #logo{font-size:13px;font-weight:bold;color:var(--red);letter-spacing:3px;white-space:nowrap}
 .pill{
   padding:2px 9px;border-radius:1px;font-size:10px;letter-spacing:1.5px;
-  border:1px solid;cursor:default;white-space:nowrap;
+  border:1px solid;cursor:default;white-space:nowrap;height:24px;
+  display:inline-flex;align-items:center;box-sizing:border-box;
 }
 .p-red   {border-color:var(--red);   color:var(--red);   background:rgba(255,58,58,0.08)}
 .p-green {border-color:var(--green); color:var(--green); background:rgba(0,255,136,0.06)}
@@ -308,7 +309,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 
 <!-- TOP BAR -->
 <div id="topbar">
-  <div id="logo">&#9632; SITREP // PERSIAN GULF</div>
+  <div id="logo">&#9632; SITREP //</div>
   <div class="pill p-red"  id="threat-pill">THREAT: CRITICAL</div>
   <div class="pill p-green" id="adsb-pill">ADS-B: LIVE</div>
   <div class="pill p-yellow" id="ais-pill">AIS: OFFLINE</div>

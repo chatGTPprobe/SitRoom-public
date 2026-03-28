@@ -22,10 +22,10 @@ class TestIndexRoute:
         assert resp.status_code == 200
 
     def test_index_contains_situation_room(self, app_client):
-        """Page title / body must mention SITUATION ROOM."""
+        """Page title / body must mention SitRoom."""
         resp = app_client.get('/')
         html = resp.data.decode('utf-8', errors='replace')
-        assert 'SITUATION ROOM' in html
+        assert 'SitRoom' in html
 
     def test_index_no_sat_scan_button_when_disabled(self, app_client):
         """When SAT_SCAN_ENABLED=0, the SAT SCAN map control must be absent."""
