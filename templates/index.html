@@ -159,6 +159,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 }
 .mstat-val{font-size:20px;font-weight:bold;display:block;line-height:1}
 .mstat-lbl{font-size:8px;letter-spacing:2px;color:var(--dim-text);margin-top:2px;display:block}
+#mstat-mil:hover{border-color:rgba(255,58,58,0.5);background:rgba(255,58,58,0.08)}
 
 /* ── ALERT BANNER ── */
 #alert{
@@ -359,7 +360,9 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 
   <div id="map-stats">
     <div class="mstat"><span class="mstat-val" id="s-ac" style="color:var(--yellow)">0</span><span class="mstat-lbl">AIRCRAFT</span></div>
-    <div class="mstat"><span class="mstat-val" id="s-mil" style="color:var(--red)">0</span><span class="mstat-lbl">MILITARY</span></div>
+    <div class="mstat" id="mstat-mil" onclick="cycleMilitary()" style="cursor:pointer" title="Click to cycle military aircraft">
+      <span class="mstat-val" id="s-mil" style="color:var(--red)">0</span><span class="mstat-lbl">MILITARY</span>
+    </div>
     <div class="mstat"><span class="mstat-val" id="s-vs" style="color:var(--blue)">0</span><span class="mstat-lbl">VESSELS</span></div>
     <div class="mstat"><span class="mstat-val" id="s-hot" style="color:var(--orange)">0</span><span class="mstat-lbl">HOT INTEL</span></div>
   </div>
@@ -654,6 +657,10 @@ let probeActive  = false;
 let probeDrawing = false;
 let probeStartLL = null;
 let probeRectLayer = null;
+
+document.addEventListener('keydown', e=>{
+  if(e.key === 'Escape' && probeActive) toggleProbeMode();
+});
 
 function toggleProbeMode(){
   probeActive = !probeActive;
@@ -1389,6 +1396,23 @@ function syncAcMarkers(){
 function _boundsParams(pad){
   const b = map.getBounds();
   return `swlat=${b.getSouth().toFixed(3)}&swlon=${b.getWest().toFixed(3)}&nelat=${b.getNorth().toFixed(3)}&nelon=${b.getEast().toFixed(3)}&pad=${pad||0.2}`;
+}
+
+// ── Cycle through military aircraft ──
+let _milCycleIdx = 0;
+function cycleMilitary(){
+  const milAc = acData.filter(a => a.mil);
+  if(!milAc.length){ showAlert('No military aircraft currently tracked.'); return; }
+  _milCycleIdx = _milCycleIdx % milAc.length;
+  const ac = milAc[_milCycleIdx];
+  _milCycleIdx++;
+  map.setView([ac.lat, ac.lon], Math.max(map.getZoom(), 10), {animate:true});
+  const marker = acMarkers[ac.icao];
+  if(marker) setTimeout(()=> marker.openPopup(), 400);
+  // Flash the stat block
+  const el = document.getElementById('mstat-mil');
+  el.style.borderColor = 'rgba(255,58,58,0.9)';
+  setTimeout(()=>{ el.style.borderColor = ''; }, 600);
 }
 
 async function pollAircraft(){
