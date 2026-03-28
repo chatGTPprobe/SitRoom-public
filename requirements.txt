@@ -4,3 +4,4 @@ flask-compress
 requests
 feedparser
 websocket-client
+gunicorn

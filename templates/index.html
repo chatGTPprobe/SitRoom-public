@@ -99,7 +99,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 .row-cs{color:#00ffcc;font-weight:bold;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row-type{color:var(--dim-text);font-size:9px;width:42px;text-align:right}
 .row-alt{color:var(--text);font-size:10px;width:36px;text-align:right}
-.row-mil{color:var(--orange);font-size:9px;letter-spacing:1px}
+.row-mil{color:#ff44ff;font-size:9px;letter-spacing:1px}
 .row-emrg{color:var(--red);font-size:9px}
 .row-nav{color:var(--red);font-size:9px;letter-spacing:1px}
 .row-name{color:var(--blue);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -331,19 +331,18 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
     <div class="mctrl mctrl-ac" id="mc-ac" onclick="toggleLayer('ac')">&#9650; AIRCRAFT</div>
     <div class="mctrl mctrl-vs" id="mc-vs" onclick="toggleLayer('vs')">&#9670; VESSELS</div>
     <div class="mctrl mctrl-bs" id="mc-bs" onclick="toggleLayer('bs')">&#9724; BASES</div>
-    <div class="mctrl mctrl-mk" id="mc-mk" onclick="toggleLayer('mk')">&#9671; MARKERS</div>
-    <div class="mctrl" id="mc-cv"  style="border-color:#00ffff;color:#00ffff" onclick="toggleLayer('cv')">&#9758; CARRIERS</div>
     <div class="mctrl" id="mc-oil" style="border-color:#ff6600;color:#ff6600" onclick="toggleLayer('oil')">&#9632; OIL INFRA</div>
+    <div class="mctrl off" id="mc-cv"  style="border-color:#00ffff;color:#00ffff;margin-top:6px" onclick="toggleLayer('cv')">&#9758; CARRIERS</div>
+    <div class="mctrl off mctrl-mk" id="mc-mk" onclick="toggleLayer('mk')">&#9671; MARKERS</div>
+    <div class="mctrl off" id="mc-fire"    style="border-color:#ff2200;color:#ff2200" onclick="toggleLayer('fire')">&#9679; THERMAL</div>
+    <div class="mctrl off" id="mc-seismic" style="border-color:#ffaa00;color:#ffaa00" onclick="toggleLayer('seismic')">&#9650; SEISMIC</div>
+    <div class="mctrl off" id="mc-sigpkg"  style="border-color:#ff8800;color:#ff8800" onclick="toggleLayer('sigpkg')">&#9671; SIGACT PKG</div>
     <div class="mctrl off" id="mc-satbase" style="border-color:#44dd88;color:#44dd88" onclick="toggleSatBase()">SATELLITE</div>
-
-    <div class="mctrl" id="mc-fire"    style="border-color:#ff2200;color:#ff2200" onclick="toggleLayer('fire')">&#9679; THERMAL</div>
-    <div class="mctrl" id="mc-seismic" style="border-color:#ffaa00;color:#ffaa00" onclick="toggleLayer('seismic')">&#9650; SEISMIC</div>
-    <div class="mctrl" id="mc-sigpkg"  style="border-color:#ff8800;color:#ff8800" onclick="toggleLayer('sigpkg')">&#9671; SIGACT PKG</div>
+    <div class="mctrl off" id="mc-cctv"  style="border-color:#ff88cc;color:#ff88cc" onclick="toggleCctvMode()">CCTV</div>
+    <div class="mctrl off" id="mc-buoy" style="border-color:#00ddff;color:#00ddff" onclick="toggleBuoyCams()">BUOY CAMS</div>
+    {% if sat_scan %}<div class="mctrl off" id="mc-probe" style="border-color:#44dd88;color:#44dd88" onclick="toggleProbeMode()">SAT SCAN</div>{% endif %}
     <div class="mctrl mctrl-mk" style="margin-top:6px" onclick="openMarkerModal(null)">+ ADD MARKER</div>
-    {% if sat_scan %}<div class="mctrl off" id="mc-probe" style="border-color:#44dd88;color:#44dd88;margin-top:4px" onclick="toggleProbeMode()">SAT SCAN</div>{% endif %}
-    <div class="mctrl off" id="mc-cctv"  style="border-color:#ff88cc;color:#ff88cc;margin-top:4px" onclick="toggleCctvMode()">CCTV</div>
-    <div class="mctrl off" id="mc-buoy" style="border-color:#00ddff;color:#00ddff;margin-top:4px" onclick="toggleBuoyCams()">BUOY CAMS</div>
-    <div class="mctrl" style="border-color:#556677;color:#556677;margin-top:10px;font-size:9px" onclick="map.setView([26.5,56.0],6)">&#9654; GULF VIEW</div>
+    <div class="mctrl" style="border-color:#556677;color:#556677;margin-top:6px;font-size:9px" onclick="map.setView([26.5,56.0],6)">&#9654; GULF VIEW</div>
     <div class="mctrl" style="border-color:#556677;color:#556677;font-size:9px" onclick="map.setView([23.5,121.0],6)">&#9654; TAIWAN VIEW</div>
     <div class="mctrl" style="border-color:#556677;color:#556677;font-size:9px" onclick="map.setView([30,90],3)">&#9654; GLOBAL VIEW</div>
   </div>
@@ -414,15 +413,15 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 
 <!-- WINDY OVERLAY -->
 <!-- Base layer picker panel -->
-<div id="base-layer-panel" style="display:none;position:absolute;top:8px;left:254px;width:240px;z-index:950;background:rgba(7,12,18,0.95);border:1px solid #224433;pointer-events:all">
-  <div style="padding:5px 8px;border-bottom:1px solid #1a2a1a;color:#446644;font-size:9px;font-family:monospace;letter-spacing:1px">MAP LAYERS</div>
-  <div style="padding:5px 8px;border-bottom:1px solid #1a2a1a">
-    <div style="color:#335533;font-size:9px;font-family:monospace;margin-bottom:4px">BASE</div>
-    <div id="base-layer-bar" style="display:flex;flex-wrap:wrap;gap:3px"></div>
+<div id="base-layer-panel" style="display:none;position:absolute;top:8px;left:254px;width:300px;z-index:950;background:rgba(7,12,18,0.97);border:1px solid #336644;pointer-events:all">
+  <div style="padding:7px 10px;border-bottom:1px solid #1a2a1a;color:#88ccaa;font-size:11px;font-family:monospace;letter-spacing:2px;font-weight:bold">MAP LAYERS</div>
+  <div style="padding:7px 10px;border-bottom:1px solid #1a2a1a">
+    <div style="color:#88aa88;font-size:10px;font-family:monospace;margin-bottom:5px;letter-spacing:1px">BASE MAP</div>
+    <div id="base-layer-bar" style="display:flex;flex-wrap:wrap;gap:4px"></div>
   </div>
-  <div style="padding:5px 8px">
-    <div style="color:#224466;font-size:9px;font-family:monospace;margin-bottom:4px">WEATHER OVERLAY</div>
-    <div id="windy-layer-bar2" style="display:flex;flex-wrap:wrap;gap:3px"></div>
+  <div style="padding:7px 10px">
+    <div style="color:#446688;font-size:10px;font-family:monospace;margin-bottom:5px;letter-spacing:1px">WEATHER OVERLAY</div>
+    <div id="windy-layer-bar2" style="display:flex;flex-wrap:wrap;gap:4px"></div>
   </div>
 </div>
 
@@ -570,9 +569,11 @@ function setBaseLayer(id){
   // Update button highlight
   document.querySelectorAll('.base-layer-btn').forEach(b=>{
     const on = b.dataset.lid === id;
-    b.style.opacity     = on ? '1'      : '0.4';
-    b.style.borderColor = on ? '#44dd88': '#224433';
-    b.style.color       = on ? '#88ffaa': '#446644';
+    b.dataset.active    = on ? '1' : '';
+    b.style.background  = on ? 'rgba(68,221,136,0.18)' : 'transparent';
+    b.style.borderColor = on ? '#44dd88' : '#ffffff55';
+    b.style.color       = on ? '#88ffaa' : '#ccddcc';
+    b.style.fontWeight  = on ? 'bold' : '';
   });
   const btn = document.getElementById('mc-satbase');
   btn.classList.toggle('off', id === 'tactical');
@@ -589,12 +590,20 @@ function buildLayerPanel(){
       b.dataset.lid = id;
       b.title = note;
       b.textContent = label;
-      b.style.cssText = 'background:rgba(7,12,18,0.9);border:1px solid #224433;color:#446644;padding:3px 7px;cursor:pointer;font-family:monospace;font-size:9px;opacity:0.4;white-space:nowrap';
+      b.style.cssText = 'background:transparent;border:1px solid #ffffff55;color:#ccddcc;padding:5px 10px;cursor:pointer;font-family:monospace;font-size:12px;white-space:nowrap;transition:all 0.15s';
+      b.onmouseover = ()=>{ if(b.dataset.active!=='1') b.style.borderColor='#88aa88'; };
+      b.onmouseout  = ()=>{ if(b.dataset.active!=='1') b.style.borderColor='#ffffff55'; };
       b.onclick = () => setBaseLayer(id);
       bar.appendChild(b);
     });
     document.querySelectorAll('.base-layer-btn').forEach(b=>{
-      if(b.dataset.lid === 'tactical'){ b.style.opacity='1'; b.style.borderColor='#44dd88'; b.style.color='#88ffaa'; }
+      if(b.dataset.lid === 'tactical'){
+        b.dataset.active='1';
+        b.style.background='rgba(68,221,136,0.18)';
+        b.style.borderColor='#44dd88';
+        b.style.color='#88ffaa';
+        b.style.fontWeight='bold';
+      }
     });
   }
   // Build Windy layer buttons in same panel
@@ -604,7 +613,7 @@ function buildLayerPanel(){
     offBtn.className = 'windy-lyr-btn2';
     offBtn.dataset.ov = '';
     offBtn.textContent = '✕ OFF';
-    offBtn.style.cssText = 'background:rgba(7,12,18,0.9);border:1px solid #224466;color:#446688;padding:3px 7px;cursor:pointer;font-family:monospace;font-size:9px;opacity:1';
+    offBtn.style.cssText = 'background:rgba(68,68,136,0.2);border:1px solid #ffffff55;color:#aabbcc;padding:5px 10px;cursor:pointer;font-family:monospace;font-size:12px;font-weight:bold';
     offBtn.onclick = ()=>{ if(windyOn){ toggleWindy(); } };
     wbar.appendChild(offBtn);
     WINDY_OVERLAYS.forEach(({id:ov, label}) => {
@@ -612,13 +621,16 @@ function buildLayerPanel(){
       b.className = 'windy-lyr-btn2';
       b.dataset.ov = ov;
       b.textContent = label;
-      b.style.cssText = 'background:rgba(7,12,18,0.9);border:1px solid #224466;color:#446688;padding:3px 7px;cursor:pointer;font-family:monospace;font-size:9px;opacity:0.4';
+      b.style.cssText = 'background:transparent;border:1px solid #ffffff44;color:#aabbcc;padding:5px 10px;cursor:pointer;font-family:monospace;font-size:12px;transition:all 0.15s';
+      b.onmouseover = ()=>{ b.style.borderColor='#88aacc'; };
+      b.onmouseout  = ()=>{ if(b.dataset.active!=='1') b.style.borderColor='#ffffff44'; };
       b.onclick = ()=>{
         if(!windyOn) toggleWindy();
         setWindyOverlay(ov);
-        // highlight
-        document.querySelectorAll('.windy-lyr-btn2').forEach(x=>{ x.style.opacity='0.4'; x.style.borderColor='#224466'; x.style.color='#446688'; });
-        b.style.opacity='1'; b.style.borderColor='#44aaff'; b.style.color='#88ccff';
+        document.querySelectorAll('.windy-lyr-btn2').forEach(x=>{
+          x.dataset.active=''; x.style.background='transparent'; x.style.borderColor='#ffffff44'; x.style.color='#aabbcc'; x.style.fontWeight='';
+        });
+        b.dataset.active='1'; b.style.background='rgba(68,136,255,0.2)'; b.style.borderColor='#88aaff'; b.style.color='#cce0ff'; b.style.fontWeight='bold';
       };
       wbar.appendChild(b);
     });
@@ -639,11 +651,11 @@ const LY = {
   ac:   L.layerGroup().addTo(map),
   vs:   L.layerGroup().addTo(map),
   bs:   L.layerGroup().addTo(map),
-  mk:   L.layerGroup().addTo(map),
+  mk:   L.layerGroup(),             // starts OFF
   oil:  L.layerGroup().addTo(map),
-  fire: L.layerGroup().addTo(map),
+  fire: L.layerGroup(),             // starts OFF
 };
-const LV = {ac:true, vs:true, bs:true, mk:true, oil:true, fire:true};
+const LV = {ac:true, vs:true, bs:true, mk:false, oil:true, fire:false};
 
 
 
@@ -1304,8 +1316,8 @@ const CARRIERS = [
    note:'Atlantic Fleet — periodic Med / 6th Fleet deployments'},
 ];
 
-LY.cv = L.layerGroup().addTo(map);
-LV.cv  = true;
+LY.cv = L.layerGroup();   // starts OFF
+LV.cv  = false;
 
 CARRIERS.forEach(cv=>{
   const col = cv.deployed ? '#00ffff' : '#2a5566';
@@ -1340,7 +1352,7 @@ const acState   = {}; // cache {track,military,emergency} to skip redundant setI
 let acData = [];
 
 function acIconHtml(ac){
-  const col = ac.emrg ? '#ff0000' : ac.mil ? '#ff8c42' : '#ffcc00';
+  const col = ac.emrg ? '#ff0000' : ac.mil ? '#ff44ff' : '#ffcc00';
   const rot = ac.trk||0;
   return `<div style="color:${col};font-size:13px;transform:rotate(${rot}deg);text-shadow:0 0 5px ${col};line-height:1;cursor:pointer">&#9650;</div>`;
 }
@@ -1353,7 +1365,7 @@ function acPopup(ac){
   const sqLabel = sq==='7500'?' [HIJACK]' : sq==='7600'?' [RADIO FAIL]' : sq==='7700'?' [EMERGENCY]' : '';
   return `<div style="min-width:170px">
     ${ac.emrg?`<div style="color:#ff3a3a;font-weight:bold;margin-bottom:4px">&#9888; EMERGENCY${sqLabel}</div>`:''}
-    ${ac.mil?`<div class="lp-type" style="color:#ff8c42">MILITARY AIRCRAFT</div>`:''}
+    ${ac.mil?`<div class="lp-type" style="color:#ff44ff">MILITARY AIRCRAFT</div>`:''}
     <div class="lp-name">${ac.cs||ac.icao}</div>
     <div class="lp-detail">
       ICAO: ${ac.icao}<br>
@@ -1740,8 +1752,8 @@ function updateClock(){
 // ═══════════════════════════════════════════
 // SIGACT — STRIKE ACTIVITY COMPOSITE INDICATOR
 // ═══════════════════════════════════════════
-LY.seismic = L.layerGroup().addTo(map);   LV.seismic = true;
-LY.sigpkg  = L.layerGroup().addTo(map);   LV.sigpkg  = true;  // orbits + packages
+LY.seismic = L.layerGroup();   LV.seismic = false;   // starts OFF
+LY.sigpkg  = L.layerGroup();   LV.sigpkg  = false;   // starts OFF
 let sigactData = null;
 
 function updateSigactPill(d){
