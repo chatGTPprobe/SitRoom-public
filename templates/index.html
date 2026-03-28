@@ -2058,6 +2058,25 @@ map.on('mousemove', e=>{
 map.on('mouseout', _updateReadoutZoom);
 _updateReadoutZoom();
 
+// ── Scroll wheel soft stop at zoom 18 ──
+const SCROLL_ZOOM_MAX = 18;
+let _scrollZooming = false;
+let _readoutFlash = null;
+
+map.getContainer().addEventListener('wheel', ()=>{ _scrollZooming = true; }, {passive:true});
+
+map.on('zoomend', ()=>{
+  if(_scrollZooming && map.getZoom() > SCROLL_ZOOM_MAX){
+    map.setZoom(SCROLL_ZOOM_MAX, {animate:false});
+    // Flash readout to let user know they've hit the cap
+    clearTimeout(_readoutFlash);
+    _readout.style.color = '#ffaa00';
+    _readout.textContent = `Z:${SCROLL_ZOOM_MAX} | SCROLL MAX — use +/- for deeper`;
+    _readoutFlash = setTimeout(()=>{ _readout.style.color=''; _updateReadoutZoom(); }, 2000);
+  }
+  _scrollZooming = false;
+});
+
 // Boot sequence
 (async()=>{
   await loadMarkers();
