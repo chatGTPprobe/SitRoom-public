@@ -124,6 +124,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
   display:flex;align-items:center;white-space:nowrap;
 }
 #ticker-wrap{flex:1;overflow:hidden}
+#map-readout{padding:0 10px;font-size:9px;color:#446655;letter-spacing:1px;white-space:nowrap;border-left:1px solid rgba(255,58,58,0.2);height:100%;display:flex;align-items:center;font-family:monospace}
 #ticker-txt{
   display:inline-block;white-space:nowrap;font-size:10px;color:var(--text);
   animation:scroll-left 60s linear infinite;
@@ -443,6 +444,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 <div id="ticker">
   <div id="ticker-lbl">&#9632; LIVE FEED</div>
   <div id="ticker-wrap"><span id="ticker-txt">Initializing situation room...</span></div>
+  <div id="map-readout">Z:-- | --.----N --.----E</div>
 </div>
 
 <!-- ADD MARKER MODAL -->
@@ -2041,6 +2043,20 @@ map.on('moveend zoomend', ()=>{
   clearTimeout(_syncTimer);
   _syncTimer = setTimeout(()=>{ syncAcMarkers(); syncVsMarkers(); }, 80);
 });
+
+// ── Map readout — zoom + cursor coords ──
+const _readout = document.getElementById('map-readout');
+function _updateReadoutZoom(){
+  const z = map.getZoom();
+  const c = map.getCenter();
+  _readout.textContent = `Z:${z} | ${c.lat.toFixed(4)}N ${c.lng.toFixed(4)}E`;
+}
+map.on('zoomend', _updateReadoutZoom);
+map.on('mousemove', e=>{
+  _readout.textContent = `Z:${map.getZoom()} | ${e.latlng.lat.toFixed(4)}N ${e.latlng.lng.toFixed(4)}E`;
+});
+map.on('mouseout', _updateReadoutZoom);
+_updateReadoutZoom();
 
 // Boot sequence
 (async()=>{

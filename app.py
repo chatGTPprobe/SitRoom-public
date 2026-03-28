@@ -911,18 +911,46 @@ def probe_location():
                 context_lines.append(f"  Vessel: {vs.get('name','?')} type={vs.get('type','?')} spd={vs.get('speed',0)}kts")
     context_str = "\n".join(context_lines[:10]) if context_lines else "  None tracked nearby."
 
+    # Choose prompt focus based on bbox span — wide = area overview, tight = object ID
+    span_deg = max(north - south, east - west)
+    if span_deg < 0.01:          # ~1km — zoomed in on specific object/structure
+        analysis_focus = (
+            "You are looking at a very small, zoomed-in area — approximately 1km or less across.\n"
+            "Focus entirely on identifying the specific objects, structures, or activity visible:\n"
+            "1. What objects are present? (containers, vehicles, aircraft, vessels, buildings, equipment)\n"
+            "2. What type of facility or structure is this? What is its purpose?\n"
+            "3. Estimated quantities — how many containers, vehicles, berths, etc.\n"
+            "4. Any signs of activity, loading/unloading, construction, or military use\n"
+            "5. Anything unusual or operationally significant\n"
+            "Be specific and direct. Lead with what you see, not what you don't know."
+        )
+    elif span_deg < 0.08:        # ~5–8km — port, airfield, industrial complex
+        analysis_focus = (
+            "You are looking at a facility-scale area — a port, airfield, base, or industrial complex.\n"
+            "1. Identify the facility type and its primary purpose\n"
+            "2. Key infrastructure visible — runways, berths, storage tanks, warehouses, hardened structures\n"
+            "3. Vessels, aircraft, or vehicles present — type and approximate count\n"
+            "4. Signs of operational activity — recent use, construction, damage\n"
+            "5. Military or dual-use indicators\n"
+            "Be specific. Estimate numbers. Skip generic terrain description."
+        )
+    else:                        # wide area — regional overview
+        analysis_focus = (
+            "You are looking at a broad geographic area.\n"
+            "1. Terrain, geography, and land use\n"
+            "2. Key infrastructure — ports, airfields, roads, industrial zones\n"
+            "3. Any vessels, aircraft, or large vehicles visible\n"
+            "4. Notable activity compared to expected land use\n"
+            "5. Geographic and strategic context — what region/country, what it is known for"
+        )
+
     prompt = (
         f"You are a geospatial analyst interpreting publicly available satellite imagery for research purposes.\n\n"
         f"Read the satellite image at: {img_path}\n\n"
-        f"Location: {lat:.5f}N, {lon:.5f}E  (map zoom ~{zoom})\n"
+        f"Location: {lat:.5f}N, {lon:.5f}E  |  Area: {(north-south):.4f}° lat × {(east-west):.4f}° lon\n"
         f"Nearby publicly tracked aircraft and vessels:\n{context_str}\n\n"
-        f"Describe what is visible in the image:\n"
-        f"1. Terrain, geography, and land use\n"
-        f"2. Infrastructure — ports, airfields, roads, industrial facilities, buildings\n"
-        f"3. Vessels, vehicles, or aircraft visible\n"
-        f"4. Any notable activity or changes visible compared to typical land use\n"
-        f"5. Geographic context — what region/country this appears to be and what it is known for\n\n"
-        f"Be factual and descriptive. No preamble. If resolution is too low for detail, say so."
+        f"{analysis_focus}\n\n"
+        f"Be factual and descriptive. No preamble. If image resolution is too low for detail, say so briefly then describe what you can."
     )
 
     # Call claude CLI — same auth as Claude Code, no API key needed
