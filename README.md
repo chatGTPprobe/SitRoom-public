@@ -2,7 +2,7 @@
 
 Real-time OSINT dashboard tracking aircraft, vessels, thermal anomalies, seismic events, and open-source intelligence feeds across the Persian Gulf and Taiwan Strait.
 
-![Dashboard](https://img.shields.io/badge/status-live-brightgreen) ![Python](https://img.shields.io/badge/python-3.8+-blue) ![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)
+![Dashboard](https://img.shields.io/badge/status-live-brightgreen) ![Python](https://img.shields.io/badge/python-3.8+-blue) ![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-yellow?logo=buy-me-a-coffee)](https://buymeacoffee.com/sitroom)
 
 ---
 
