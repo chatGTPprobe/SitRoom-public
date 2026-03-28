@@ -145,7 +145,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 }
 .mctrl-ac{border-color:var(--yellow);color:var(--yellow)}
 .mctrl-vs{border-color:var(--blue);  color:var(--blue)}
-.mctrl-bs{border-color:var(--green); color:var(--green)}
+.mctrl-bs{border-color:#ff9933;color:#ff9933}
 .mctrl-mk{border-color:var(--orange);color:var(--orange)}
 .mctrl.off{opacity:0.55}
 .mctrl:not(.off){font-weight:bold}
@@ -337,7 +337,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
     <div class="mctrl off" id="mc-fire"    style="border-color:#ff2200;color:#ff2200" onclick="toggleLayer('fire')">&#9679; THERMAL</div>
     <div class="mctrl off" id="mc-seismic" style="border-color:#ffaa00;color:#ffaa00" onclick="toggleLayer('seismic')">&#9650; SEISMIC</div>
     <div class="mctrl off" id="mc-sigpkg"  style="border-color:#ff8800;color:#ff8800" onclick="toggleLayer('sigpkg')">&#9671; SIGACT PKG</div>
-    <div class="mctrl off" id="mc-satbase" style="border-color:#44dd88;color:#44dd88" onclick="toggleSatBase()">SATELLITE</div>
+    <div class="mctrl" id="mc-satbase" style="border-color:#00ccff;color:#00ccff" onclick="toggleSatBase()">SATELLITE</div>
     <div class="mctrl off" id="mc-cctv"  style="border-color:#ff88cc;color:#ff88cc" onclick="toggleCctvMode()">CCTV</div>
     <div class="mctrl off" id="mc-buoy" style="border-color:#00ddff;color:#00ddff" onclick="toggleBuoyCams()">BUOY CAMS</div>
     {% if sat_scan %}<div class="mctrl off" id="mc-probe" style="border-color:#44dd88;color:#44dd88" onclick="toggleProbeMode()">SAT SCAN</div>{% endif %}
@@ -349,14 +349,14 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 
   <!-- Country highlight toggles (top-right of map) -->
   <div class="country-controls" id="country-controls">
-    <div class="cc-btn off" id="cc-australia" style="border-color:#33ddaa;color:#33ddaa" onclick="toggleCountry('australia')">&#9632; AUSTRALIA</div>
-    <div class="cc-btn on"  id="cc-usa"       style="border-color:#33bbff;color:#33bbff" onclick="toggleCountry('usa')">&#9632; USA</div>
-    <div class="cc-btn on"  id="cc-iran"      style="border-color:#ff3333;color:#ff3333" onclick="toggleCountry('iran')">&#9632; IRAN</div>
-    <div class="cc-btn off" id="cc-israel"    style="border-color:#8866ff;color:#8866ff" onclick="toggleCountry('israel')">&#9632; ISRAEL</div>
-    <div class="cc-btn off" id="cc-saudi"     style="border-color:#ffcc00;color:#ffcc00" onclick="toggleCountry('saudi')">&#9632; SAUDI</div>
-    <div class="cc-btn off" id="cc-iraq"      style="border-color:#ff8833;color:#ff8833" onclick="toggleCountry('iraq')">&#9632; IRAQ</div>
-    <div class="cc-btn off" id="cc-russia"    style="border-color:#ff44aa;color:#ff44aa" onclick="toggleCountry('russia')">&#9632; RUSSIA</div>
-    <div class="cc-btn off" id="cc-china"     style="border-color:#aa44ff;color:#aa44ff" onclick="toggleCountry('china')">&#9632; CHINA</div>
+    <div class="cc-btn" id="cc-australia" style="border-color:#33ddaa;color:#33ddaa" onclick="toggleCountry('australia')">&#9632; AUSTRALIA</div>
+    <div class="cc-btn" id="cc-usa"       style="border-color:#33bbff;color:#33bbff" onclick="toggleCountry('usa')">&#9632; USA</div>
+    <div class="cc-btn" id="cc-iran"      style="border-color:#ff3333;color:#ff3333" onclick="toggleCountry('iran')">&#9632; IRAN</div>
+    <div class="cc-btn" id="cc-israel"    style="border-color:#8866ff;color:#8866ff" onclick="toggleCountry('israel')">&#9632; ISRAEL</div>
+    <div class="cc-btn off" id="cc-saudi" style="border-color:#ffcc00;color:#ffcc00" onclick="toggleCountry('saudi')">&#9632; SAUDI</div>
+    <div class="cc-btn off" id="cc-iraq"  style="border-color:#ff8833;color:#ff8833" onclick="toggleCountry('iraq')">&#9632; IRAQ</div>
+    <div class="cc-btn" id="cc-russia"    style="border-color:#ff44aa;color:#ff44aa" onclick="toggleCountry('russia')">&#9632; RUSSIA</div>
+    <div class="cc-btn" id="cc-china"     style="border-color:#aa44ff;color:#aa44ff" onclick="toggleCountry('china')">&#9632; CHINA</div>
   </div>
 
   <div id="map-stats">
@@ -484,7 +484,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 // MAP INIT
 // ═══════════════════════════════════════════
 const map = L.map('map', {
-  center: [26.5, 56.0], zoom: 6,
+  center: [20, 15], zoom: 2,
   zoomControl: false, attributionControl: false,
   zoomAnimation: true,
   markerZoomAnimation: true,
@@ -551,6 +551,7 @@ const OVERLAY_BLEND = {
 
 darkLayer.addTo(map);
 let activeOverlay = null;
+let activeBaseId  = 'tactical';
 
 function setBaseLayer(id){
   if(activeOverlay){ map.removeLayer(activeOverlay); activeOverlay = null; }
@@ -575,6 +576,7 @@ function setBaseLayer(id){
     b.style.color       = on ? '#88ffaa' : '#ccddcc';
     b.style.fontWeight  = on ? 'bold' : '';
   });
+  activeBaseId = id;
   const btn = document.getElementById('mc-satbase');
   btn.classList.toggle('off', id === 'tactical');
   // button text stays "SATELLITE" always — no resize
@@ -597,7 +599,7 @@ function buildLayerPanel(){
       bar.appendChild(b);
     });
     document.querySelectorAll('.base-layer-btn').forEach(b=>{
-      if(b.dataset.lid === 'tactical'){
+      if(b.dataset.lid === activeBaseId){
         b.dataset.active='1';
         b.style.background='rgba(68,221,136,0.18)';
         b.style.borderColor='#44dd88';
@@ -2016,14 +2018,14 @@ async function pollPolymarket(){
   } catch(e){ console.warn('Polymarket poll:',e); }
 }
 
-// Boot: load Iran + USA highlighted by default
-loadCountry('iran');
-loadCountry('usa');
-loadCountry('china');
-countryVisible['iran']  = true;
-countryVisible['usa']   = true;
-countryVisible['china'] = true;
-document.getElementById('cc-china').classList.remove('off');
+// Boot: activate Blue Marble satellite imagery
+setBaseLayer('bluemarble');
+
+// Boot: load and highlight Australia, USA, Iran, Israel, Russia, China
+['australia','usa','iran','israel','russia','china'].forEach(name => {
+  countryVisible[name] = true;
+  loadCountry(name);
+});
 
 // ═══════════════════════════════════════════
 // PIZZA INDEX
