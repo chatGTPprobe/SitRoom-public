@@ -338,7 +338,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
     <div class="mctrl" id="mc-seismic" style="border-color:#ffaa00;color:#ffaa00" onclick="toggleLayer('seismic')">&#9650; SEISMIC</div>
     <div class="mctrl" id="mc-sigpkg"  style="border-color:#ff8800;color:#ff8800" onclick="toggleLayer('sigpkg')">&#9671; SIGACT PKG</div>
     <div class="mctrl mctrl-mk" style="margin-top:6px" onclick="openMarkerModal(null)">+ ADD MARKER</div>
-    <div class="mctrl off" id="mc-probe" style="border-color:#44dd88;color:#44dd88;margin-top:4px" onclick="toggleProbeMode()">SAT SCAN</div>
+    {% if sat_scan %}<div class="mctrl off" id="mc-probe" style="border-color:#44dd88;color:#44dd88;margin-top:4px" onclick="toggleProbeMode()">SAT SCAN</div>{% endif %}
     <div class="mctrl off" id="mc-cctv"  style="border-color:#ff88cc;color:#ff88cc;margin-top:4px" onclick="toggleCctvMode()">CCTV</div>
     <div class="mctrl off" id="mc-buoy" style="border-color:#00ddff;color:#00ddff;margin-top:4px" onclick="toggleBuoyCams()">BUOY CAMS</div>
     <div class="mctrl" style="border-color:#556677;color:#556677;margin-top:10px;font-size:9px" onclick="map.setView([26.5,56.0],6)">&#9654; GULF VIEW</div>
@@ -377,7 +377,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
     <div class="tab" onclick="switchTab('sea',this)">SEA</div>
     <div class="tab pizza-tab" onclick="switchTab('pizza',this)">PIZZA</div>
     <div class="tab" onclick="switchTab('log',this)">LOG</div>
-    <div class="tab probe-tab" id="probe-tab" onclick="switchTab('probe',this)">SAT SCAN</div>
+    {% if sat_scan %}<div class="tab probe-tab" id="probe-tab" onclick="switchTab('probe',this)">SAT SCAN</div>{% endif %}
   </div>
   <div id="pane-news"   class="tabpane on"></div>
   <div id="pane-sigact" class="tabpane"></div>
@@ -385,6 +385,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
   <div id="pane-sea"   class="tabpane"></div>
   <div id="pane-pizza" class="tabpane"></div>
   <div id="pane-log"   class="tabpane"></div>
+  {% if sat_scan %}
   <div id="pane-probe" class="tabpane">
     <div style="padding:10px;color:var(--dim-text);font-size:11px">
       <b style="color:var(--yellow)">SAT SCAN</b><br>
@@ -398,6 +399,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
     </div>
     <div id="probe-results" style="padding:0 10px 10px"></div>
   </div>
+  {% endif %}
   <div id="pane-cctv" class="tabpane">
     <div style="padding:10px;color:var(--dim-text);font-size:11px">
       <b style="color:#ff88cc">LIVE CCTV</b><br>
@@ -450,6 +452,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
   <div id="ticker-lbl">&#9632; LIVE FEED</div>
   <div id="ticker-wrap"><span id="ticker-txt">Initializing situation room...</span></div>
   <div id="map-readout">Z:-- | --.----N --.----E</div>
+  <a href="https://buymeacoffee.com/chatgtpprobe" target="_blank" style="padding:0 10px;font-size:9px;color:#446655;letter-spacing:1px;white-space:nowrap;border-left:1px solid rgba(255,58,58,0.2);height:100%;display:flex;align-items:center;text-decoration:none;font-family:monospace" onmouseover="this.style.color='#ffcc00'" onmouseout="this.style.color='#446655'">&#9749; BUY ME A COFFEE</a>
 </div>
 
 <!-- ADD MARKER MODAL -->
@@ -652,6 +655,7 @@ function toggleLayer(id){
 }
 
 // Click map to set marker coords
+{% if sat_scan %}
 // ── SAT SCAN (drag-to-select) ──
 let probeActive  = false;
 let probeDrawing = false;
@@ -758,6 +762,7 @@ async function runProbe(lat, lon, south, west, north, east){
   if(probeRectLayer){ map.removeLayer(probeRectLayer); probeRectLayer = null; }
   if(status) status.textContent = 'Ready — drag another area to scan.';
 }
+{% endif %}
 
 // ── WINDY PANEL (iframe embed — no tile key needed) ──
 const WINDY_OVERLAYS = [

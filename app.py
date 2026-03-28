@@ -57,6 +57,7 @@ FIRMS_KEY       = os.getenv('FIRMS_KEY', '')      # free at firms.modaps.eosdis.
 WINDY_KEY       = os.getenv('WINDY_KEY', '')          # Webcams
 WINDY_MAP_KEY   = os.getenv('WINDY_MAP_KEY', '')      # Map Forecast tiles
 WINDY_POINT_KEY = os.getenv('WINDY_POINT_KEY', '')    # Point Forecast
+SAT_SCAN_ENABLED = os.getenv('SAT_SCAN_ENABLED', '') == '1'  # Set to '1' locally only
 
 RSS_FEEDS = [
     {"name": "USNI News",       "url": "https://news.usni.org/feed",                                                                               "priority": "high"},
@@ -379,7 +380,7 @@ def _feed_poller():
 # ──────────────────────────────────────────────
 @app.route('/')
 def index():
-    return render_template('index.html', windy_map_key=WINDY_MAP_KEY)
+    return render_template('index.html', windy_map_key=WINDY_MAP_KEY, sat_scan=SAT_SCAN_ENABLED)
 
 @app.route('/api/aircraft')
 def api_aircraft():
