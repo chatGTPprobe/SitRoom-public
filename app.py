@@ -8,15 +8,18 @@ All data from 100% public sources.
 """
 import os
 import json
+import math
 import time
 import threading
 import requests
 import feedparser
 import subprocess
 import tempfile
+import concurrent.futures
 from datetime import datetime, timezone
 from flask import Flask, render_template, jsonify, request as flask_request
 from flask_cors import CORS
+from flask_compress import Compress
 
 try:
     import websocket
@@ -26,6 +29,7 @@ except ImportError:
 
 app = Flask(__name__)
 CORS(app)
+Compress(app)   # gzip all JSON/HTML responses — cuts 1.5MB aircraft payload to ~120KB
 
 # ──────────────────────────────────────────────
 # CONFIG
@@ -44,11 +48,14 @@ TAIWAN_RADIUS = 650   # covers Taiwan Strait, SCS, East China Sea, Okinawa
 
 # AIS bounding boxes — Persian Gulf + South China Sea
 AIS_BBOX      = [
-    [[22.0, 48.0], [31.0, 65.0]],    # Persian Gulf + Gulf of Oman
-    [[0.0,  99.0], [40.0, 135.0]],   # South China Sea + Taiwan Strait + East China Sea
+    [[10.0, 36.0], [43.0, 76.0]],       # Persian Gulf / Arabian Sea (2x)
+    [[10.0, 98.0], [37.0, 144.0]],      # South China Sea / Taiwan (2x)
 ]
 AISSTREAM_KEY   = os.getenv('AISSTREAM_KEY', '')
 FIRMS_KEY       = os.getenv('FIRMS_KEY', '')      # free at firms.modaps.eosdis.nasa.gov/api/
+WINDY_KEY       = os.getenv('WINDY_KEY', '')          # Webcams
+WINDY_MAP_KEY   = os.getenv('WINDY_MAP_KEY', '')      # Map Forecast tiles
+WINDY_POINT_KEY = os.getenv('WINDY_POINT_KEY', '')    # Point Forecast
 
 RSS_FEEDS = [
     {"name": "USNI News",    "url": "https://news.usni.org/feed",                                                                               "priority": "high"},
@@ -146,8 +153,8 @@ def _is_military(callsign, ac_type, squawk):
     return False
 
 ADSB_ZONES = [
-    {'lat': CENTER_LAT, 'lon': CENTER_LON, 'dist': RADIUS_NM,     'region': 'gulf'},
-    {'lat': TAIWAN_LAT, 'lon': TAIWAN_LON, 'dist': TAIWAN_RADIUS, 'region': 'taiwan'},
+    {'lat': CENTER_LAT, 'lon': CENTER_LON, 'dist': 1400, 'region': 'gulf'},
+    {'lat': TAIWAN_LAT, 'lon': TAIWAN_LON, 'dist': 1300, 'region': 'taiwan'},
 ]
 
 def _fetch_zone(zone):
@@ -169,19 +176,20 @@ def _fetch_zone(zone):
             at  = ac.get('t') or ''
             sq  = ac.get('squawk') or ''
             mil = _is_military(cs, at, sq)
+            emrg = sq in ('7500','7600','7700')
+            # Compact payload — round coords to 4dp (~11m precision), alt/speed to int
             out.append({
-                'icao':     icao,
-                'callsign': cs,
-                'lat':      float(ac['lat']),
-                'lon':      float(ac['lon']),
-                'alt':      _safe_int(ac.get('alt_baro') or ac.get('alt_geom')),
-                'speed':    float(ac.get('gs') or 0),
-                'track':    float(ac.get('track') or 0),
-                'type':     at,
-                'squawk':   sq,
-                'military': mil,
-                'emergency': sq in ('7500','7600','7700'),
-                'region':   zone['region'],
+                'icao': icao,
+                'cs':   cs,
+                'lat':  round(float(ac['lat']), 4),
+                'lon':  round(float(ac['lon']), 4),
+                'alt':  _safe_int(ac.get('alt_baro') or ac.get('alt_geom')),
+                'gs':   int(float(ac.get('gs') or 0)),
+                'trk':  int(float(ac.get('track') or 0)),
+                'type': at,
+                'sq':   sq,
+                'mil':  mil,
+                'emrg': emrg,
             })
         return out
     except Exception as e:
@@ -204,7 +212,8 @@ def _aircraft_poller():
         with cache_lock:
             cache['aircraft']['data'] = data
             cache['aircraft']['ts']   = time.time()
-        emrg = [a for a in data if a['emergency']]
+        _update_ac_history(data)
+        emrg = [a for a in data if a.get('emrg')]
         if emrg:
             add_event(f"EMERGENCY SQUAWK — {len(emrg)} aircraft on 75xx codes", 'alert')
         time.sleep(10)
@@ -357,22 +366,55 @@ def _feed_poller():
 # ──────────────────────────────────────────────
 @app.route('/')
 def index():
-    return render_template('index.html')
+    return render_template('index.html', windy_map_key=WINDY_MAP_KEY)
 
 @app.route('/api/aircraft')
 def api_aircraft():
     with cache_lock:
-        d = cache['aircraft']['data']
-    return jsonify({'aircraft': d, 'count': len(d)})
+        all_ac = cache['aircraft']['data']
+    # Viewport filtering — frontend passes bounds so we only return visible aircraft
+    # Stats (total/mil) always use full dataset so counters stay accurate
+    total     = len(all_ac)
+    total_mil = sum(1 for a in all_ac if a.get('mil'))
+    try:
+        swlat = float(flask_request.args['swlat'])
+        swlon = float(flask_request.args['swlon'])
+        nelat = float(flask_request.args['nelat'])
+        nelon = float(flask_request.args['nelon'])
+        pad   = float(flask_request.args.get('pad', 0.15))
+        dlat  = (nelat - swlat) * pad
+        dlon  = (nelon - swlon) * pad
+        s, n  = swlat - dlat, nelat + dlat
+        w, e  = swlon - dlon, nelon + dlon
+        visible = [a for a in all_ac if s <= a['lat'] <= n and w <= a['lon'] <= e]
+    except (KeyError, ValueError):
+        visible = all_ac   # no bounds provided — return everything
+    return jsonify({'aircraft': visible, 'count': len(visible),
+                    'total': total, 'total_mil': total_mil})
 
 @app.route('/api/vessels')
 def api_vessels():
     with cache_lock:
-        d   = cache['vessels']['data']
-        act = cache['vessels']['ais_active']
+        all_vs = cache['vessels']['data']
+        act    = cache['vessels']['ais_active']
     if not AISSTREAM_KEY:
         return jsonify({'vessels': [], 'status': 'no_key'})
-    return jsonify({'vessels': d, 'count': len(d), 'ais_active': act})
+    total = len(all_vs)
+    try:
+        swlat = float(flask_request.args['swlat'])
+        swlon = float(flask_request.args['swlon'])
+        nelat = float(flask_request.args['nelat'])
+        nelon = float(flask_request.args['nelon'])
+        pad   = float(flask_request.args.get('pad', 0.15))
+        dlat  = (nelat - swlat) * pad
+        dlon  = (nelon - swlon) * pad
+        s, n  = swlat - dlat, nelat + dlat
+        w, e  = swlon - dlon, nelon + dlon
+        visible = [v for v in all_vs if s <= v['lat'] <= n and w <= v['lon'] <= e]
+    except (KeyError, ValueError):
+        visible = all_vs
+    return jsonify({'vessels': visible, 'count': len(visible),
+                    'total': total, 'ais_active': act})
 
 @app.route('/api/feed')
 def api_feed():
@@ -695,13 +737,26 @@ def _fetch_firms():
     all_fires = []
     for area in FIRMS_AREAS:
         try:
-            # VIIRS NOAA-20 Near Real Time — last 24h
-            url = (f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/"
-                   f"{FIRMS_KEY}/VIIRS_NOAA20_NRT/{area['bbox']}/1")
-            r = requests.get(url, timeout=15, headers={'User-Agent':'SitRoom/1.0'})
-            if r.status_code != 200:
+            # Query NOAA-20 + Suomi-NPP — merge both passes for full coverage
+            # NOAA-20 and Suomi-NPP have different overpass times; combining avoids data gaps
+            combined_text = ''
+            header = None
+            for sat in ('VIIRS_NOAA20_NRT', 'VIIRS_SNPP_NRT'):
+                url = (f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/"
+                       f"{FIRMS_KEY}/{sat}/{area['bbox']}/2")
+                r = requests.get(url, timeout=15, headers={'User-Agent':'SitRoom/1.0'})
+                if r.status_code != 200 or not r.text.strip():
+                    continue
+                lines = r.text.strip().splitlines()
+                if not header:
+                    header = lines[0]
+                    combined_text = r.text
+                else:
+                    # Append data rows only (skip duplicate header)
+                    combined_text += '\n' + '\n'.join(lines[1:])
+            if not combined_text:
                 continue
-            reader = csv.DictReader(io.StringIO(r.text))
+            reader = csv.DictReader(io.StringIO(combined_text))
             for row in reader:
                 try:
                     frp  = float(row.get('frp', 0) or 0)
@@ -886,6 +941,623 @@ def probe_location():
     return jsonify({'lat': lat, 'lon': lon, 'zoom': zoom, 'analysis': analysis, 'bbox': [west, south, east, north]})
 
 # ──────────────────────────────────────────────
+# CCTV — nearest public webcams via Windy API
+# ──────────────────────────────────────────────
+@app.route('/api/cctv')
+def api_cctv():
+    if not WINDY_KEY:
+        return jsonify({'error': 'WINDY_KEY not set — get free key at windy.com/api and add to start.sh'}), 400
+    try:
+        lat    = float(flask_request.args.get('lat', 26.5))
+        lon    = float(flask_request.args.get('lon', 56.0))
+        radius = min(250, int(flask_request.args.get('radius', 250)))   # API max 250km
+        r = requests.get(
+            'https://api.windy.com/webcams/api/v3/webcams',
+            params={'nearby': f'{lat},{lon},{radius}', 'limit': 10,
+                    'include': 'urls,images,location'},
+            headers={'x-windy-api-key': WINDY_KEY},
+            timeout=10
+        )
+        if r.status_code != 200:
+            return jsonify({'error': f'Windy API error {r.status_code}: {r.text[:200]}'}), 502
+        data = r.json()
+        cams = []
+        for wc in data.get('webcams', []):
+            loc  = wc.get('location', {})
+            urls = wc.get('urls', {})
+            imgs = wc.get('images', {})
+            cams.append({
+                'id':        wc.get('webcamId', ''),
+                'title':     wc.get('title', 'Unknown'),
+                'lat':       loc.get('latitude'),
+                'lon':       loc.get('longitude'),
+                'city':      loc.get('city', ''),
+                'country':   loc.get('country', ''),
+                'thumb':     imgs.get('current', {}).get('preview', ''),
+                'player':    urls.get('detail', ''),
+                'embed':     f"https://webcams.windy.com/webcams/public/embed/player/{wc.get('webcamId','')}",
+                'status':    wc.get('status', ''),
+            })
+        return jsonify({'cams': cams, 'lat': lat, 'lon': lon, 'radius': radius})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+# ──────────────────────────────────────────────
+# NDBC BUOY CAMS — live camera buoys, Pacific + Atlantic
+# Images served directly from NOAA, no key required
+# ──────────────────────────────────────────────
+NDBC_CAM_BUOYS = [
+    {'id':'41002','name':'SOUTH HATTERAS','lat':31.743,'lon':-74.955},
+    {'id':'41004','name':'EDISTO','lat':32.502,'lon':-79.099},
+    {'id':'41009','name':'CANAVERAL','lat':28.508,'lon':-80.185},
+    {'id':'41025','name':'DIAMOND SHOALS NC','lat':35.026,'lon':-75.38},
+    {'id':'41044','name':'NE ST MARTIN','lat':21.582,'lon':-58.63},
+    {'id':'41046','name':'EAST BAHAMAS','lat':23.84,'lon':-68.34},
+    {'id':'41049','name':'SOUTH BERMUDA','lat':27.505,'lon':-62.271},
+    {'id':'42001','name':'MID GULF','lat':25.925,'lon':-89.628},
+    {'id':'42002','name':'WEST GULF','lat':25.95,'lon':-93.78},
+    {'id':'42003','name':'EAST GULF','lat':25.925,'lon':-85.616},
+    {'id':'44008','name':'NANTUCKET','lat':40.5,'lon':-69.254},
+    {'id':'44013','name':'BOSTON','lat':42.346,'lon':-70.651},
+    {'id':'44025','name':'LONG ISLAND','lat':40.258,'lon':-73.175},
+    {'id':'44027','name':'JONESPORT ME','lat':44.284,'lon':-67.301},
+    {'id':'44065','name':'NY HARBOR ENTRANCE','lat':40.368,'lon':-73.701},
+    {'id':'46001','name':'W GULF OF ALASKA','lat':56.296,'lon':-148.027},
+    {'id':'46002','name':'WEST OREGON','lat':42.56,'lon':-130.523},
+    {'id':'46011','name':'SANTA MARIA CA','lat':34.937,'lon':-120.999},
+    {'id':'46014','name':'PT ARENA CA','lat':39.225,'lon':-123.98},
+    {'id':'46015','name':'PORT ORFORD OR','lat':42.754,'lon':-124.839},
+    {'id':'46022','name':'EEL RIVER CA','lat':40.716,'lon':-124.54},
+    {'id':'46025','name':'SANTA MONICA BASIN','lat':33.755,'lon':-119.045},
+    {'id':'46026','name':'SAN FRANCISCO','lat':37.75,'lon':-122.838},
+    {'id':'46027','name':'ST GEORGES CA','lat':41.84,'lon':-124.382},
+    {'id':'46028','name':'CAPE SAN MARTIN CA','lat':35.77,'lon':-121.903},
+    {'id':'46059','name':'WEST CALIFORNIA','lat':38.067,'lon':-129.895},
+    {'id':'46066','name':'SOUTH KODIAK AK','lat':52.776,'lon':-154.992},
+    {'id':'46069','name':'S SANTA ROSA CA','lat':33.677,'lon':-120.213},
+    {'id':'51000','name':'N HAWAII','lat':23.534,'lon':-153.752},
+    {'id':'51001','name':'NW HAWAII','lat':24.475,'lon':-162.03},
+    {'id':'51002','name':'SW HAWAII','lat':17.07,'lon':-157.755},
+    {'id':'51004','name':'SE HAWAII','lat':17.504,'lon':-152.197},
+    {'id':'51101','name':'NW HAWAII 2','lat':24.359,'lon':-162.081},
+]
+
+@app.route('/api/buoycams')
+def api_buoycams():
+    for b in NDBC_CAM_BUOYS:
+        b['img'] = f"https://www.ndbc.noaa.gov/buoycam.php?station={b['id']}"
+        b['page'] = f"https://www.ndbc.noaa.gov/station_page.php?station={b['id']}"
+    return jsonify({'buoys': NDBC_CAM_BUOYS})
+
+# ──────────────────────────────────────────────
+# NDBC WAVE ANOMALY DETECTOR
+# Parses realtime2 obs for WVHT, DPD, MWD, WSPD
+# Short-period cross-swell can indicate ship wakes / large vessel traffic
+# No key required — public NOAA data
+# ──────────────────────────────────────────────
+_buoy_wave_cache = {}
+_buoy_wave_ts    = 0
+_BUOY_WAVE_TTL   = 900  # 15 minutes
+
+def _fetch_ndbc_wave(station_id):
+    url = f"https://www.ndbc.noaa.gov/data/realtime2/{station_id}.txt"
+    try:
+        r = requests.get(url, timeout=12)
+        if r.status_code != 200:
+            return None
+        # Skip comment lines (#), grab first data row (most recent)
+        lines = [l for l in r.text.splitlines() if not l.startswith('#') and l.strip()]
+        if not lines:
+            return None
+        parts = lines[0].split()
+        if len(parts) < 11:
+            return None
+        def fv(s): return None if s == 'MM' else float(s)
+        wvht = fv(parts[8])   # significant wave height (m)
+        dpd  = fv(parts[9])   # dominant wave period (s)
+        apd  = fv(parts[10])  # average wave period (s)
+        mwd  = fv(parts[11]) if len(parts) > 11 else None  # mean wave direction
+        wdir = fv(parts[5])   # wind direction
+        wspd = fv(parts[6])   # wind speed (m/s)
+        # Anomaly scoring — detect wave patterns inconsistent with local wind
+        # Short-period cross-swell can indicate heavy vessel traffic/wakes
+        # Long-period cross-swell is normal oceanographic behaviour (two swell systems)
+        score = 0
+        desc  = []
+        if dpd is not None:
+            if dpd < 5:
+                score += 4; desc.append(f'very short-period {dpd}s — suspect wake/disturbance')
+            elif dpd < 7:
+                score += 2; desc.append(f'short-period {dpd}s swell')
+            elif dpd < 8:
+                score += 1; desc.append(f'choppy {dpd}s')
+        # Cross-swell only suspicious when ALSO short-period (< 8s); long-period cross-swell is normal
+        if mwd is not None and wdir is not None and dpd is not None and dpd < 8:
+            ang_diff = abs((mwd - wdir + 180) % 360 - 180)
+            if ang_diff > 70:
+                score += 2; desc.append(f'cross-swell {ang_diff:.0f}° off wind')
+        if wvht is not None and wvht > 5:
+            score += 1; desc.append(f'high seas {wvht}m')
+        level = 'normal' if score <= 1 else 'watch' if score <= 3 else 'anomaly'
+        return {
+            'wvht': wvht, 'dpd': dpd, 'apd': apd, 'mwd': mwd,
+            'wdir': wdir, 'wspd': wspd,
+            'score': score, 'level': level, 'desc': desc,
+            'ts': f"{parts[0]}-{parts[1]}-{parts[2]} {parts[3]}:{parts[4]}Z"
+        }
+    except Exception:
+        return None
+
+def _refresh_buoy_wave():
+    global _buoy_wave_cache, _buoy_wave_ts
+    results = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=12) as ex:
+        futures = {ex.submit(_fetch_ndbc_wave, b['id']): b['id'] for b in NDBC_CAM_BUOYS}
+        for fut in concurrent.futures.as_completed(futures, timeout=45):
+            sid = futures[fut]
+            try:
+                data = fut.result()
+                if data:
+                    results[sid] = data
+            except Exception:
+                pass
+    _buoy_wave_cache = results
+    _buoy_wave_ts    = time.time()
+
+def _buoy_wave_poller():
+    # Stagger first run so it doesn't hammer on startup
+    time.sleep(15)
+    while True:
+        try:
+            _refresh_buoy_wave()
+        except Exception:
+            pass
+        time.sleep(_BUOY_WAVE_TTL)
+
+@app.route('/api/buoywave')
+def api_buoywave():
+    if not _buoy_wave_cache:
+        threading.Thread(target=_refresh_buoy_wave, daemon=True).start()
+        return jsonify({'waves': {}, 'status': 'loading'})
+    anomalies = [sid for sid, d in _buoy_wave_cache.items() if d['level'] != 'normal']
+    return jsonify({'waves': _buoy_wave_cache, 'status': 'ok',
+                    'anomaly_count': len(anomalies), 'ts': _buoy_wave_ts})
+
+@app.route('/api/weather')
+def api_weather():
+    if not WINDY_POINT_KEY:
+        return jsonify({'error': 'WINDY_POINT_KEY not set'}), 400
+    try:
+        lat = float(flask_request.args.get('lat', 26.5))
+        lon = float(flask_request.args.get('lon', 56.0))
+        r = requests.post('https://api.windy.com/api/point-forecast/v2',
+            json={'lat': lat, 'lon': lon, 'model': 'gfs', 'levels': ['surface'],
+                  'parameters': ['wind','windGust','ptype','pressure','temp'],
+                  'key': WINDY_POINT_KEY},
+            timeout=10)
+        d = r.json()
+        if 'error' in d:
+            return jsonify({'error': d['message']}), 502
+        import math
+        # Get current (first) values
+        u  = d.get('wind_u-surface', [0])[0]
+        v  = d.get('wind_v-surface', [0])[0]
+        spd_ms = math.sqrt(u**2 + v**2)
+        spd_kt = round(spd_ms * 1.944, 1)
+        direction = round((math.degrees(math.atan2(u, v)) + 180) % 360)
+        gust_kt = round((d.get('gust-surface', [0])[0]) * 1.944, 1)
+        temp_c  = round(d.get('temp-surface', [273.15])[0] - 273.15, 1)
+        pres    = round(d.get('pressure-surface', [101325])[0] / 100, 1)
+        ptype   = d.get('ptype-surface', [0])[0]
+        precip  = {0:'Clear',1:'Rain',3:'Snow',5:'Freezing rain',8:'Thunderstorm'}.get(int(ptype),'Unknown')
+        return jsonify({'lat': lat, 'lon': lon,
+                        'wind_kt': spd_kt, 'wind_dir': direction, 'gust_kt': gust_kt,
+                        'temp_c': temp_c, 'pressure_hpa': pres, 'precip': precip})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+# ──────────────────────────────────────────────
+# SIGACT — STRIKE ACTIVITY COMPOSITE INDICATOR
+# Cross-references ADS-B, FIRMS, USGS seismic, AIS, RSS
+# Produces a composite kinetic-activity score 0-100.
+# All data sources are free public APIs — no additional keys required.
+# ──────────────────────────────────────────────
+
+def _haversine_km(lat1, lon1, lat2, lon2):
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    a = (math.sin(dlat/2)**2 +
+         math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon/2)**2)
+    return 6371.0 * 2 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+
+# Aircraft role classification for package detection
+AC_ROLES = {
+    'awacs':  ['E3','E8','E7','E2','E6','E767'],
+    'tanker': ['KC135','KC10','KC46','A332','A330','A310'],
+    'strike': ['F15','F16','F18','F22','F35','F14','FA18',
+               'B1','B2','B52','B21','F117','AV8'],
+    'isr':    ['RC135','P8','P3','EP3','U2','RQ4','MQ9','MQ1'],
+}
+
+def _ac_role(ac_type, callsign=''):
+    at = (ac_type or '').upper().replace('-','').replace(' ','')
+    for role, types in AC_ROLES.items():
+        if any(at == t or at.startswith(t) for t in types):
+            return role
+    return 'other'
+
+# Position history buffer — updated by _aircraft_poller every 10s
+_ac_history      = {}
+_ac_history_lock = threading.Lock()
+
+def _update_ac_history(aircraft):
+    now_t  = time.time()
+    active = {ac['icao'] for ac in aircraft}
+    with _ac_history_lock:
+        for ac in aircraft:
+            icao = ac['icao']
+            hist = _ac_history.setdefault(icao, [])
+            hist.append((ac['lat'], ac['lon'], now_t))
+            if len(hist) > 24:
+                _ac_history[icao] = hist[-24:]
+        # Prune ICAOs absent >10 min
+        stale = [k for k, v in _ac_history.items()
+                 if k not in active and v and now_t - v[-1][2] > 600]
+        for k in stale:
+            del _ac_history[k]
+
+def _detect_orbits():
+    """Return aircraft flying holding-pattern orbits (C2/ISR/tanker racetrack)."""
+    with _ac_history_lock:
+        snapshot = {k: list(v) for k, v in _ac_history.items()}
+    with cache_lock:
+        ac_lookup = {a['icao']: a for a in cache['aircraft']['data']}
+    result = []
+    for icao, hist in snapshot.items():
+        if len(hist) < 8:
+            continue
+        lats = [p[0] for p in hist]; lons = [p[1] for p in hist]
+        clat = sum(lats)/len(lats);  clon = sum(lons)/len(lons)
+        max_dist = max(_haversine_km(p[0], p[1], clat, clon) for p in hist)
+        if max_dist > 120:      # spread > 120km = not an orbit
+            continue
+        path_km = sum(_haversine_km(hist[i][0], hist[i][1], hist[i+1][0], hist[i+1][1])
+                      for i in range(len(hist)-1))
+        if path_km < 15:        # parked / barely moving
+            continue
+        ac   = ac_lookup.get(icao, {})
+        role = _ac_role(ac.get('type',''), ac.get('cs',''))
+        result.append({
+            'icao':      icao,
+            'cs':        ac.get('cs', icao),
+            'type':      ac.get('type', ''),
+            'role':      role,
+            'clat':      round(clat, 4),
+            'clon':      round(clon, 4),
+            'radius_km': round(max_dist, 1),
+            'lat':       ac.get('lat', clat),
+            'lon':       ac.get('lon', clon),
+            'mil':       ac.get('mil', False),
+        })
+    return result
+
+def _detect_strike_packages(aircraft):
+    """Cluster military aircraft by proximity and role mix — identify assembled strike packages."""
+    mil_ac = [a for a in aircraft if a.get('mil')]
+    packages = []
+    used = set()
+    for anchor in mil_ac:
+        if anchor['icao'] in used:
+            continue
+        cluster = [anchor]
+        for other in mil_ac:
+            if other['icao'] == anchor['icao'] or other['icao'] in used:
+                continue
+            if _haversine_km(anchor['lat'], anchor['lon'], other['lat'], other['lon']) < 556:  # 300nm
+                cluster.append(other)
+        if len(cluster) < 2:
+            continue
+        roles = {}
+        for ac in cluster:
+            r = _ac_role(ac.get('type',''), ac.get('cs',''))
+            roles.setdefault(r, []).append({
+                'icao': ac['icao'], 'cs': ac.get('cs',''), 'type': ac.get('type','')
+            })
+        role_set = set(roles) - {'other'}
+        pkg_score = (3 if 'awacs'  in role_set else 0) + \
+                    (2 if 'tanker' in role_set else 0) + \
+                    (4 if 'strike' in role_set else 0) + \
+                    (2 if 'isr'    in role_set else 0)
+        if pkg_score < 4:
+            continue
+        clat = sum(a['lat'] for a in cluster) / len(cluster)
+        clon = sum(a['lon'] for a in cluster) / len(cluster)
+        packages.append({
+            'clat':  round(clat, 4),
+            'clon':  round(clon, 4),
+            'score': pkg_score,
+            'total': len(cluster),
+            'roles': {r: v for r, v in roles.items() if r != 'other'},
+        })
+        for ac in cluster:
+            used.add(ac['icao'])
+    return packages
+
+# AIS spoofing: flag vessels with implausible position jumps
+_vessel_prev_pos = {}
+
+def _detect_ais_spoofing(vessels):
+    spoof   = []
+    now_t   = time.time()
+    for v in vessels:
+        mmsi = v.get('mmsi','')
+        if not mmsi:
+            continue
+        lat, lon, ts = v.get('lat',0), v.get('lon',0), v.get('ts', now_t)
+        prev = _vessel_prev_pos.get(mmsi)
+        if prev:
+            plat, plon, pts = prev
+            dt_min = (ts - pts) / 60.0
+            if 0.5 < dt_min < 15:
+                dist_nm = _haversine_km(lat, lon, plat, plon) / 1.852
+                speed   = dist_nm / (dt_min / 60.0)
+                if speed > 80:   # impossible for surface vessel — GPS spoof / EMCON jump
+                    spoof.append({'mmsi': mmsi, 'name': v.get('name', mmsi),
+                                  'speed_calc': round(speed), 'dist_nm': round(dist_nm, 1)})
+        _vessel_prev_pos[mmsi] = (lat, lon, ts)
+    return spoof
+
+# ── USGS Seismic — free public API, no key required ──
+# Shallow events (<5km depth) in conflict zones are
+# potential indicators of large conventional explosions.
+SEISMIC_ZONES = [
+    {'name': 'Persian Gulf',         'minlat':22,'maxlat':35,'minlon':45,'maxlon':65},
+    {'name': 'Israel/Lebanon/Syria', 'minlat':29,'maxlat':38,'minlon':33,'maxlon':43},
+    {'name': 'Ukraine front',        'minlat':44,'maxlat':52,'minlon':28,'maxlon':42},
+    {'name': 'Taiwan Strait',        'minlat':20,'maxlat':30,'minlon':115,'maxlon':130},
+    {'name': 'Red Sea / Yemen',      'minlat':10,'maxlat':22,'minlon':40,'maxlon':55},
+    {'name': 'East Mediterranean',   'minlat':30,'maxlat':42,'minlon':25,'maxlon':40},
+]
+
+seismic_cache = {'data': [], 'ts': 0}
+
+def _fetch_seismic():
+    from datetime import timedelta
+    start = (datetime.now(timezone.utc) - timedelta(hours=24)).strftime('%Y-%m-%dT%H:%M:%S')
+    url   = (f"https://earthquake.usgs.gov/fdsnws/event/1/query"
+             f"?format=geojson&starttime={start}&minmagnitude=1.5&maxmagnitude=5.5"
+             f"&maxdepth=10&orderby=time")
+    try:
+        r = requests.get(url, timeout=15, headers={'User-Agent':'SitRoom/1.0'})
+        if r.status_code != 200:
+            return []
+        features = r.json().get('features', [])
+        results  = []
+        for feat in features:
+            props  = feat.get('properties', {})
+            coords = feat.get('geometry', {}).get('coordinates', [])
+            if len(coords) < 3:
+                continue
+            lon, lat, depth = coords[0], coords[1], coords[2]
+            zone = next((z['name'] for z in SEISMIC_ZONES
+                         if z['minlat']<=lat<=z['maxlat'] and z['minlon']<=lon<=z['maxlon']), None)
+            if not zone:
+                continue
+            etype      = (props.get('type') or '').lower()
+            suspicious = etype in ('explosion','quarry blast','mine collapse','industrial explosion') or depth < 2
+            results.append({
+                'lat':        round(lat, 4),
+                'lon':        round(lon, 4),
+                'depth':      round(depth, 1),
+                'mag':        props.get('mag', 0),
+                'place':      props.get('place', ''),
+                'zone':       zone,
+                'type':       etype or 'earthquake',
+                'suspicious': suspicious,
+                'time_ms':    props.get('time', 0),
+            })
+        results.sort(key=lambda x: x['time_ms'], reverse=True)
+        return results
+    except Exception as e:
+        print(f"[Seismic] {e}")
+        return []
+
+def _seismic_poller():
+    time.sleep(25)
+    while True:
+        data = _fetch_seismic()
+        seismic_cache['data'] = data
+        seismic_cache['ts']   = time.time()
+        susp = [e for e in data if e.get('suspicious')]
+        if susp:
+            e = susp[0]
+            add_event(
+                f"SEISMIC M{e['mag']:.1f} shallow({e['depth']}km) at {e['place']} "
+                f"[{e['zone']}] type:{e['type']} — POSSIBLE EXPLOSION",
+                'alert'
+            )
+        time.sleep(300)   # every 5 min
+
+@app.route('/api/seismic')
+def api_seismic():
+    if not seismic_cache['data'] and time.time() - seismic_cache['ts'] > 30:
+        data = _fetch_seismic()
+        seismic_cache['data'] = data
+        seismic_cache['ts']   = time.time()
+    return jsonify({'events': seismic_cache['data'], 'count': len(seismic_cache['data'])})
+
+# ── SIGACT Score Engine ──
+STRIKE_KEYWORDS = [
+    'airstrike','air strike','missile strike','missile attack','bombing',
+    'under attack','explosion reported','confirmed strike','kinetic action',
+    'detonation','rocket attack','drone strike','artillery fire',
+    'naval bombardment','incoming fire','military operation launched',
+    'fires reported','smoke seen','struck by',
+]
+
+_sigact_cache = {'data': None, 'ts': 0}
+
+def _compute_sigact():
+    import re as _re
+    now_t   = time.time()
+    score   = 0
+    signals = []
+
+    with cache_lock:
+        aircraft = list(cache['aircraft']['data'])
+        vessels  = list(cache['vessels']['data'])
+        feed     = list(cache['feed']['data'])
+
+    # ── 1. SEISMIC events in conflict zones (up to 20pts) ──
+    seismic     = seismic_cache.get('data', [])
+    zone_seis   = [e for e in seismic if e.get('zone')]
+    if zone_seis:
+        pts  = min(20, len(zone_seis) * 7)
+        susp = [e for e in zone_seis if e.get('suspicious')]
+        score += pts
+        signals.append({
+            'name':   'SEISMIC',
+            'pts':    pts,
+            'level':  'high' if susp else 'medium',
+            'detail': (f"{len(susp)} suspicious + {len(zone_seis)-len(susp)} natural — "
+                       f"largest M{zone_seis[0]['mag']:.1f} near {zone_seis[0]['place']}"),
+        })
+
+    # ── 2. FIRMS thermal anomalies (up to 15pts) ──
+    fires    = firms_cache.get('data', [])
+    hot_fire = [f for f in fires if f.get('frp', 0) > 100]
+    if hot_fire:
+        pts    = min(15, len(hot_fire) * 4)
+        score += pts
+        signals.append({
+            'name':   'THERMAL ANOMALY',
+            'pts':    pts,
+            'level':  'high' if pts >= 10 else 'medium',
+            'detail': (f"{len(hot_fire)} high-intensity fire(s) detected — "
+                       f"peak {hot_fire[0]['frp']:.0f}MW in {hot_fire[0]['area']}"),
+        })
+        # Bonus: thermal + seismic crossref within 80km (8pts) ──────────
+        crossed = False
+        for fire in hot_fire[:3]:
+            for seis in zone_seis[:5]:
+                if not crossed and _haversine_km(fire['lat'],fire['lon'],seis['lat'],seis['lon']) < 80:
+                    score += 8; crossed = True
+                    signals.append({
+                        'name':   'THERMAL + SEISMIC CROSSREF',
+                        'pts':    8,
+                        'level':  'critical',
+                        'detail': (f"M{seis['mag']:.1f} seismic + {fire['frp']:.0f}MW thermal "
+                                   f"within 80km — HIGH CONFIDENCE kinetic event at {seis['place']}"),
+                    })
+
+    # ── 3. Strike package (up to 15pts) ──
+    packages = _detect_strike_packages(aircraft)
+    if packages:
+        best = max(packages, key=lambda p: p['score'])
+        pts  = min(15, best['score'] * 2)
+        score += pts
+        role_summary = ', '.join(f"{len(v)} {k}" for k, v in best['roles'].items())
+        signals.append({
+            'name':   'STRIKE PACKAGE',
+            'pts':    pts,
+            'level':  'high',
+            'detail': f"{best['total']} military aircraft co-located within 300nm: {role_summary}",
+        })
+
+    # ── 4. Orbiting C2/ISR/tanker (up to 8pts) ──
+    orbiting = _detect_orbits()
+    mil_orb  = [o for o in orbiting if o.get('role') in ('awacs','isr','tanker') and o.get('mil')]
+    if mil_orb:
+        pts    = min(8, len(mil_orb) * 4)
+        score += pts
+        names  = ', '.join(o['cs'] or o['icao'] for o in mil_orb[:3])
+        signals.append({
+            'name':   'ORBIT PATTERN',
+            'pts':    pts,
+            'level':  'medium',
+            'detail': f"{len(mil_orb)} C2/ISR/tanker aircraft in holding orbit — {names}",
+        })
+
+    # ── 5. RSS kinetic intel keywords (up to 12pts) ──
+    strike_hits = []
+    for item in feed:
+        if (now_t - item.get('_ts', now_t)) / 3600 > 3:
+            continue
+        text = (item.get('title','') + ' ' + item.get('summary','')).lower()
+        if any(kw in text for kw in STRIKE_KEYWORDS):
+            strike_hits.append(item)
+    if strike_hits:
+        pts    = min(12, len(strike_hits) * 3)
+        score += pts
+        signals.append({
+            'name':   'INTEL FEED',
+            'pts':    pts,
+            'level':  'high' if pts >= 9 else 'medium',
+            'detail': (f"{len(strike_hits)} recent article(s) with kinetic keywords — "
+                       f"\"{strike_hits[0]['title'][:55]}\" ({strike_hits[0]['source']})"),
+        })
+
+    # ── 6. Emergency squawk (7pts) ──
+    emrg_ac = [a for a in aircraft if a.get('emrg')]
+    if emrg_ac:
+        score += 7
+        signals.append({
+            'name':   'EMERGENCY SQUAWK',
+            'pts':    7,
+            'level':  'high',
+            'detail': (f"{len(emrg_ac)} aircraft on 75xx emergency codes — "
+                       f"{', '.join(a.get('cs','?') for a in emrg_ac[:4])}"),
+        })
+
+    # ── 7. AIS spoofing / EMCON jump (5pts) ──
+    spoof = _detect_ais_spoofing(vessels)
+    if spoof:
+        score += 5
+        signals.append({
+            'name':   'AIS SPOOFING',
+            'pts':    5,
+            'level':  'medium',
+            'detail': (f"{len(spoof)} vessel(s) showing implausible position jumps — "
+                       f"possible GPS spoofing or EMCON"),
+        })
+
+    # ── 8. Buoy wave anomaly (3pts) ──
+    wave_anom = [sid for sid, d in _buoy_wave_cache.items() if d.get('level') == 'anomaly']
+    if wave_anom:
+        score += 3
+        signals.append({
+            'name':   'WAVE ANOMALY',
+            'pts':    3,
+            'level':  'low',
+            'detail': (f"{len(wave_anom)} NDBC buoy(s) detecting short-period wave anomalies "
+                       f"consistent with heavy vessel traffic or underwater disturbance"),
+        })
+
+    score = min(100, score)
+    if score >= 70:   level, color = 'CRITICAL', '#ff2200'
+    elif score >= 45: level, color = 'ELEVATED', '#ff8800'
+    elif score >= 25: level, color = 'WATCH',    '#ffcc00'
+    else:             level, color = 'NOMINAL',  '#00ff88'
+
+    return {
+        'score':    score,
+        'level':    level,
+        'color':    color,
+        'signals':  sorted(signals, key=lambda s: s['pts'], reverse=True),
+        'orbiting': orbiting,
+        'packages': packages,
+        'seismic':  zone_seis[:10],
+        'ts':       datetime.now(timezone.utc).isoformat(),
+    }
+
+@app.route('/api/sigact')
+def api_sigact():
+    data = _compute_sigact()
+    _sigact_cache['data'] = data
+    _sigact_cache['ts']   = time.time()
+    return jsonify(data)
+
+# ──────────────────────────────────────────────
 # STARTUP
 # ──────────────────────────────────────────────
 def _startup():
@@ -897,6 +1569,8 @@ def _startup():
     threading.Thread(target=_pizza_poller,    daemon=True, name='pizza').start()
     threading.Thread(target=_poly_poller,     daemon=True, name='polymarket').start()
     threading.Thread(target=_firms_poller,    daemon=True, name='firms').start()
+    threading.Thread(target=_buoy_wave_poller,daemon=True, name='buoywave').start()
+    threading.Thread(target=_seismic_poller,  daemon=True, name='seismic').start()
     _start_ais()
     print("\n" + "="*58)
     print("  PERSIAN GULF SITUATION ROOM")

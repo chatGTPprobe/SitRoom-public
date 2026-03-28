@@ -57,6 +57,15 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 .tab.probe-tab{color:#44cc77}
 .tab.probe-tab.on{color:#44dd88;border-bottom-color:#44dd88}
 .tab.probe-tab:hover{color:#44dd88;background:rgba(68,221,136,0.04)}
+.tab.cctv-tab{color:#cc88bb}
+.tab.cctv-tab.on{color:#ff88cc;border-bottom-color:#ff88cc}
+.tab.cctv-tab:hover{color:#ff88cc;background:rgba(255,136,204,0.04)}
+.cam-card{background:#1a0a1a;border:1px solid #3a1a3a;border-radius:3px;margin-bottom:8px;overflow:hidden}
+.cam-card .cam-header{padding:6px 8px;font-size:11px;color:#ff88cc;border-bottom:1px solid #2a0a2a}
+.cam-card .cam-meta{padding:4px 8px;font-size:10px;color:#556677}
+.cam-card iframe{width:100%;height:160px;border:none;display:block}
+.cam-card img{width:100%;height:120px;object-fit:cover;display:block;cursor:pointer}
+.cam-card img:hover{opacity:0.85}
 .probe-card{background:#0d1a10;border:1px solid #2a4a2a;border-radius:3px;padding:10px;margin-bottom:8px}
 .probe-card .probe-coords{color:#44dd88;font-size:10px;margin-bottom:6px}
 .probe-card .probe-text{color:#c8d8c8;font-size:11px;line-height:1.5;white-space:pre-wrap}
@@ -261,6 +270,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 
 /* ── LEAFLET OVERRIDES ── */
 .leaflet-container{background:#07080a}
+/* Smooth aircraft position interpolation between 10s polls */
+.ac-marker-wrap{transition:transform 0.6s linear;will-change:transform}
 .leaflet-popup-content-wrapper{
   background:rgba(7,12,18,0.97);border:1px solid #00ff8844;
   color:var(--text);border-radius:1px;
@@ -274,6 +285,17 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 ::-webkit-scrollbar{width:3px}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:#00ff8830;border-radius:2px}
+
+/* ── SIGACT ── */
+#sigact-bar{position:fixed;bottom:28px;left:0;right:340px;height:3px;z-index:1500;
+  background:var(--green);width:0%;transition:width 1s ease,background 0.5s ease;pointer-events:none}
+.signal-card{padding:7px 10px;border-bottom:1px solid #0a1a0a;display:flex;align-items:flex-start;gap:8px}
+.signal-pts{font-size:20px;font-weight:bold;min-width:32px;text-align:right;line-height:1;margin-top:1px}
+.signal-name{font-size:10px;letter-spacing:1px}
+.signal-detail{font-size:10px;color:#7a9a7a;margin-top:2px;line-height:1.45}
+.seis-row{padding:4px 10px;border-bottom:1px solid #0a1a0a;font-size:10px;color:#88aa88;
+  display:flex;align-items:center;gap:6px}
+.seis-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 </style>
 </head>
 <body>
@@ -290,6 +312,9 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
   <div id="utc-clock">--:--:-- UTC</div>
 </div>
 
+<!-- SIGACT score bar — thin colored line at map bottom edge -->
+<div id="sigact-bar"></div>
+
 <!-- ALERT BANNER -->
 <div id="alert"></div>
 
@@ -304,10 +329,14 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
     <div class="mctrl mctrl-mk" id="mc-mk" onclick="toggleLayer('mk')">&#9671; MARKERS</div>
     <div class="mctrl" id="mc-cv"  style="border-color:#00ffff;color:#00ffff" onclick="toggleLayer('cv')">&#9758; CARRIERS</div>
     <div class="mctrl" id="mc-oil" style="border-color:#ff6600;color:#ff6600" onclick="toggleLayer('oil')">&#9632; OIL INFRA</div>
-    <div class="mctrl off" id="mc-satbase" style="border-color:#44dd88;color:#44dd88" onclick="toggleSatBase()">🌍 EARTH VIEW</div>
-    <div class="mctrl" id="mc-fire" style="border-color:#ff2200;color:#ff2200" onclick="toggleLayer('fire')">&#9679; THERMAL</div>
+    <div class="mctrl off" id="mc-satbase" style="border-color:#44dd88;color:#44dd88" onclick="toggleSatBase()">SATELLITE</div>
+    <div class="mctrl" id="mc-fire"    style="border-color:#ff2200;color:#ff2200" onclick="toggleLayer('fire')">&#9679; THERMAL</div>
+    <div class="mctrl" id="mc-seismic" style="border-color:#ffaa00;color:#ffaa00" onclick="toggleLayer('seismic')">&#9650; SEISMIC</div>
+    <div class="mctrl" id="mc-sigpkg"  style="border-color:#ff8800;color:#ff8800" onclick="toggleLayer('sigpkg')">&#9671; SIGACT PKG</div>
     <div class="mctrl mctrl-mk" style="margin-top:6px" onclick="openMarkerModal(null)">+ ADD MARKER</div>
-    <div class="mctrl off" id="mc-probe" style="border-color:#44dd88;color:#44dd88;margin-top:4px" onclick="toggleProbeMode()">&#128269; PROBE</div>
+    <div class="mctrl off" id="mc-probe" style="border-color:#44dd88;color:#44dd88;margin-top:4px" onclick="toggleProbeMode()">PROBE</div>
+    <div class="mctrl off" id="mc-cctv"  style="border-color:#ff88cc;color:#ff88cc;margin-top:4px" onclick="toggleCctvMode()">CCTV</div>
+    <div class="mctrl off" id="mc-buoy" style="border-color:#00ddff;color:#00ddff;margin-top:4px" onclick="toggleBuoyCams()">BUOY CAMS</div>
     <div class="mctrl" style="border-color:#556677;color:#556677;margin-top:10px;font-size:9px" onclick="map.setView([26.5,56.0],6)">&#9654; GULF VIEW</div>
     <div class="mctrl" style="border-color:#556677;color:#556677;font-size:9px" onclick="map.setView([23.5,121.0],6)">&#9654; TAIWAN VIEW</div>
     <div class="mctrl" style="border-color:#556677;color:#556677;font-size:9px" onclick="map.setView([30,90],3)">&#9654; GLOBAL VIEW</div>
@@ -336,29 +365,76 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 <div id="sidebar">
   <div id="tabs">
     <div class="tab on" onclick="switchTab('news',this)">INTEL</div>
+    <div class="tab" id="sigact-tab" onclick="switchTab('sigact',this)">SIGACT</div>
     <div class="tab" onclick="switchTab('air',this)">AIR</div>
     <div class="tab" onclick="switchTab('sea',this)">SEA</div>
-    <div class="tab pizza-tab" onclick="switchTab('pizza',this)">&#127829;PIZZA</div>
+    <div class="tab pizza-tab" onclick="switchTab('pizza',this)">PIZZA</div>
     <div class="tab" onclick="switchTab('log',this)">LOG</div>
-    <div class="tab probe-tab" id="probe-tab" onclick="switchTab('probe',this)">&#128269; PROBE</div>
+    <div class="tab probe-tab" id="probe-tab" onclick="switchTab('probe',this)">PROBE</div>
   </div>
-  <div id="pane-news"  class="tabpane on"></div>
+  <div id="pane-news"   class="tabpane on"></div>
+  <div id="pane-sigact" class="tabpane"></div>
   <div id="pane-air"   class="tabpane"></div>
   <div id="pane-sea"   class="tabpane"></div>
   <div id="pane-pizza" class="tabpane"></div>
   <div id="pane-log"   class="tabpane"></div>
   <div id="pane-probe" class="tabpane">
     <div style="padding:10px;color:var(--dim-text);font-size:11px">
-      <b style="color:var(--yellow)">&#128269; CLAUDE PROBE</b><br>
+      <b style="color:var(--yellow)">CLAUDE PROBE</b><br>
       Activate probe mode, then click any point on the map.<br>
       Claude will fetch satellite imagery and analyse what's there.<br><br>
       <button id="probe-btn" onclick="toggleProbeMode()" style="background:#1a2a1a;border:1px solid #44dd88;color:#44dd88;padding:6px 14px;cursor:pointer;font-family:monospace;font-size:12px;width:100%">
-        &#128269; ACTIVATE PROBE
+        ACTIVATE PROBE
       </button>
       <div id="probe-status" style="margin-top:6px;color:#556677;font-size:10px;text-align:center"></div>
     </div>
     <div id="probe-results" style="padding:0 10px 10px"></div>
   </div>
+  <div id="pane-cctv" class="tabpane">
+    <div style="padding:10px;color:var(--dim-text);font-size:11px">
+      <b style="color:#ff88cc">LIVE CCTV</b><br>
+      Public webcams auto-load as pink markers on the map.<br>
+      Updates as you pan. Click any pink marker to view feed.<br>
+      <span style="color:#445544;font-size:10px">Powered by Windy webcam network — coverage varies by region.</span>
+    </div>
+  </div>
+</div>
+
+<!-- WINDY OVERLAY -->
+<!-- Base layer picker panel -->
+<div id="base-layer-panel" style="display:none;position:absolute;top:8px;left:120px;width:240px;z-index:950;background:rgba(7,12,18,0.95);border:1px solid #224433;pointer-events:all">
+  <div style="padding:5px 8px;border-bottom:1px solid #1a2a1a;color:#446644;font-size:9px;font-family:monospace;letter-spacing:1px">MAP LAYERS</div>
+  <div style="padding:5px 8px;border-bottom:1px solid #1a2a1a">
+    <div style="color:#335533;font-size:9px;font-family:monospace;margin-bottom:4px">BASE</div>
+    <div id="base-layer-bar" style="display:flex;flex-wrap:wrap;gap:3px"></div>
+  </div>
+  <div style="padding:5px 8px">
+    <div style="color:#224466;font-size:9px;font-family:monospace;margin-bottom:4px">WEATHER OVERLAY</div>
+    <div id="windy-layer-bar2" style="display:flex;flex-wrap:wrap;gap:3px"></div>
+  </div>
+</div>
+
+<!-- Windy floating panel -->
+<div id="windy-panel" style="display:none;position:fixed;top:44px;left:0;right:340px;bottom:28px;z-index:900;flex-direction:column;pointer-events:all">
+  <div style="background:rgba(7,12,18,0.92);border-bottom:1px solid #224466;padding:5px 8px;display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+    <span style="color:#446688;font-size:10px;font-family:monospace;margin-right:4px">WINDY:</span>
+    <script>
+    // build overlay buttons inline so they exist in DOM
+    document.addEventListener('DOMContentLoaded', ()=>{
+      const bar = document.getElementById('windy-bar');
+      [['wind','🌬 WIND'],['rain','🌧 RAIN'],['clouds','☁ CLOUDS'],['temp','🌡 TEMP'],['waves','🌊 WAVES'],['pressure','⬇ PRES']].forEach(([ov,lbl])=>{
+        const b = document.createElement('button');
+        b.className='windy-lyr-btn'; b.dataset.ov=ov; b.textContent=lbl;
+        b.style.cssText='background:rgba(7,12,18,0.9);border:1px solid #224466;color:#446688;padding:3px 8px;cursor:pointer;font-family:monospace;font-size:10px;opacity:0.35';
+        b.onclick=()=>setWindyOverlay(ov);
+        bar.appendChild(b);
+      });
+    });
+    </script>
+    <span id="windy-bar" style="display:contents"></span>
+    <button onclick="toggleWindy()" style="margin-left:auto;background:transparent;border:1px solid #446688;color:#446688;padding:3px 8px;cursor:pointer;font-family:monospace;font-size:10px">✕ CLOSE</button>
+  </div>
+  <iframe id="windy-frame" src="" style="flex:1;border:none;width:100%"></iframe>
 </div>
 
 <!-- BOTTOM TICKER -->
@@ -397,36 +473,149 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
 const map = L.map('map', {
   center: [26.5, 56.0], zoom: 6,
   zoomControl: false, attributionControl: false,
+  zoomAnimation: true,
+  markerZoomAnimation: true,
+  zoomSnap: 0.25,            // allow fractional zoom for smooth transitions
+  wheelDebounceTime: 20,     // more responsive scroll wheel
+  wheelPxPerZoomLevel: 80,   // less pixels needed per zoom step = smoother feel
+  preferCanvas: true,        // use canvas for polygon/path layers — faster with many shapes
 });
+// Shift all map popups ~1 inch right so they don't overlap the left panel
+L.Popup.prototype.options.offset = L.point(90, 0);
 
 // Base tile layers
+// ── BASE LAYERS ──
+const EOX  = 'https://tiles.maps.eox.at/wmts/1.0.0/{layer}/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg';
+
+// Dark tactical base — stays on map always as foundation
 const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-  {maxZoom:19, subdomains:'abcd'});
-const esriLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-  {maxZoom:19, attribution:'Esri World Imagery'});
-const esriLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-  {maxZoom:19, opacity:0.7});
-let satBaseOn = false;
+  {maxZoom:19, subdomains:'abcd', zIndex:1});
+
+const BASE_LAYER_DEFS = [
+  {id:'tactical',   label:'DARK',        note:'Dark tactical base (default)'},
+  {id:'esri',       label:'GOOGLE EARTH', note:'Esri World Imagery — Google Earth level zoom 19'},
+  {id:'s2_2024',    label:'S2 2024',     note:'Sentinel-2 cloudless 2024 (ESA/EOX)'},
+  {id:'s2_2023',    label:'S2 2023',     note:'Sentinel-2 cloudless 2023'},
+  {id:'s2_2022',    label:'S2 2022',     note:'Sentinel-2 cloudless 2022'},
+  {id:'s2_2020',    label:'S2 2020',     note:'Sentinel-2 cloudless 2020'},
+  {id:'s2_2018',    label:'S2 2018',     note:'Sentinel-2 cloudless 2018'},
+  {id:'nightlights',label:'NIGHT LIGHTS',note:'VIIRS Black Marble 2016 (NASA GIBS)'},
+  {id:'bluemarble', label:'BLUE MARBLE', note:'Blue Marble Next Generation (NASA GIBS)'},
+];
+
+// Dedicated pane for satellite imagery — lives between tile pane (z:200) and overlay pane (z:300)
+// Styling the pane directly is far more reliable than cssText hacking on tile containers
+map.createPane('satPane');
+const satPaneEl = map.getPane('satPane');
+satPaneEl.style.zIndex = '250';
+satPaneEl.style.pointerEvents = 'none';
+satPaneEl.style.transition = 'opacity 0.35s ease';
+satPaneEl.style.display = 'none';  // hidden until a layer is selected
+
+const OVERLAY_LAYERS = {
+  esri:        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, pane:'satPane'}),
+  s2_2024:     L.tileLayer(EOX.replace('{layer}','s2cloudless-2024_3857'), {maxZoom:14, pane:'satPane'}),
+  s2_2023:     L.tileLayer(EOX.replace('{layer}','s2cloudless-2023_3857'), {maxZoom:14, pane:'satPane'}),
+  s2_2022:     L.tileLayer(EOX.replace('{layer}','s2cloudless-2022_3857'), {maxZoom:14, pane:'satPane'}),
+  s2_2020:     L.tileLayer(EOX.replace('{layer}','s2cloudless-2020_3857'), {maxZoom:14, pane:'satPane'}),
+  s2_2018:     L.tileLayer(EOX.replace('{layer}','s2cloudless-2018_3857'), {maxZoom:14, pane:'satPane'}),
+  nightlights: L.tileLayer('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png', {maxZoom:8, pane:'satPane'}),
+  bluemarble:  L.tileLayer('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/2004-08/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg', {maxZoom:8, pane:'satPane'}),
+};
+
+// Blend config per layer — filter intentionally omitted: CSS filter on a pane creates an isolated
+// compositing group which breaks mix-blend-mode:screen against the dark base layer
+const OVERLAY_BLEND = {
+  esri:        {mode:'luminosity', opacity:0.60},
+  s2_2024:     {mode:'screen',     opacity:0.75},
+  s2_2023:     {mode:'screen',     opacity:0.75},
+  s2_2022:     {mode:'screen',     opacity:0.75},
+  s2_2020:     {mode:'screen',     opacity:0.75},
+  s2_2018:     {mode:'screen',     opacity:0.75},
+  nightlights: {mode:'screen',     opacity:0.92},
+  bluemarble:  {mode:'screen',     opacity:0.75},
+};
+
 darkLayer.addTo(map);
+let activeOverlay = null;
+
+function setBaseLayer(id){
+  if(activeOverlay){ map.removeLayer(activeOverlay); activeOverlay = null; }
+  if(id === 'tactical'){
+    satPaneEl.style.display = 'none';
+    activeOverlay = null;
+  } else {
+    const blend = OVERLAY_BLEND[id] || OVERLAY_BLEND.s2_2024;
+    satPaneEl.style.mixBlendMode = blend.mode;
+    satPaneEl.style.opacity      = blend.opacity;
+    satPaneEl.style.filter       = '';   // must be unset — any filter creates CSS isolation that breaks screen blend
+    satPaneEl.style.display      = '';
+    activeOverlay = OVERLAY_LAYERS[id];
+    activeOverlay.addTo(map);
+  }
+  // Update button highlight
+  document.querySelectorAll('.base-layer-btn').forEach(b=>{
+    const on = b.dataset.lid === id;
+    b.style.opacity     = on ? '1'      : '0.4';
+    b.style.borderColor = on ? '#44dd88': '#224433';
+    b.style.color       = on ? '#88ffaa': '#446644';
+  });
+  const btn = document.getElementById('mc-satbase');
+  btn.classList.toggle('off', id === 'tactical');
+  btn.textContent = id === 'tactical' ? 'SATELLITE' : BASE_LAYER_DEFS.find(d=>d.id===id)?.label||id;
+}
+
+// Build layer panel
+function buildLayerPanel(){
+  const bar = document.getElementById('base-layer-bar');
+  if(!bar.children.length){
+    BASE_LAYER_DEFS.forEach(({id, label, note}) => {
+      const b = document.createElement('button');
+      b.className = 'base-layer-btn';
+      b.dataset.lid = id;
+      b.title = note;
+      b.textContent = label;
+      b.style.cssText = 'background:rgba(7,12,18,0.9);border:1px solid #224433;color:#446644;padding:3px 7px;cursor:pointer;font-family:monospace;font-size:9px;opacity:0.4;white-space:nowrap';
+      b.onclick = () => setBaseLayer(id);
+      bar.appendChild(b);
+    });
+    document.querySelectorAll('.base-layer-btn').forEach(b=>{
+      if(b.dataset.lid === 'tactical'){ b.style.opacity='1'; b.style.borderColor='#44dd88'; b.style.color='#88ffaa'; }
+    });
+  }
+  // Build Windy layer buttons in same panel
+  const wbar = document.getElementById('windy-layer-bar2');
+  if(!wbar.children.length){
+    const offBtn = document.createElement('button');
+    offBtn.className = 'windy-lyr-btn2';
+    offBtn.dataset.ov = '';
+    offBtn.textContent = '✕ OFF';
+    offBtn.style.cssText = 'background:rgba(7,12,18,0.9);border:1px solid #224466;color:#446688;padding:3px 7px;cursor:pointer;font-family:monospace;font-size:9px;opacity:1';
+    offBtn.onclick = ()=>{ if(windyOn){ toggleWindy(); } };
+    wbar.appendChild(offBtn);
+    WINDY_OVERLAYS.forEach(({id:ov, label}) => {
+      const b = document.createElement('button');
+      b.className = 'windy-lyr-btn2';
+      b.dataset.ov = ov;
+      b.textContent = label;
+      b.style.cssText = 'background:rgba(7,12,18,0.9);border:1px solid #224466;color:#446688;padding:3px 7px;cursor:pointer;font-family:monospace;font-size:9px;opacity:0.4';
+      b.onclick = ()=>{
+        if(!windyOn) toggleWindy();
+        setWindyOverlay(ov);
+        // highlight
+        document.querySelectorAll('.windy-lyr-btn2').forEach(x=>{ x.style.opacity='0.4'; x.style.borderColor='#224466'; x.style.color='#446688'; });
+        b.style.opacity='1'; b.style.borderColor='#44aaff'; b.style.color='#88ccff';
+      };
+      wbar.appendChild(b);
+    });
+  }
+}
 
 function toggleSatBase(){
-  satBaseOn = !satBaseOn;
-  const btn = document.getElementById('mc-satbase');
-  if(satBaseOn){
-    map.removeLayer(darkLayer);
-    esriLayer.addTo(map);
-    esriLabels.addTo(map);
-    // push labels below data layers
-    esriLabels.setZIndex(2);
-    btn.classList.remove('off');
-    btn.textContent = '🌍 TACTICAL';
-  } else {
-    map.removeLayer(esriLayer);
-    map.removeLayer(esriLabels);
-    darkLayer.addTo(map);
-    btn.classList.add('off');
-    btn.textContent = '🌍 EARTH VIEW';
-  }
+  const panel = document.getElementById('base-layer-panel');
+  buildLayerPanel();
+  const visible = panel.style.display !== 'none' && panel.style.display !== '';
+  panel.style.display = visible ? 'none' : 'block';
 }
 
 L.control.zoom({position:'bottomright'}).addTo(map);
@@ -472,8 +661,8 @@ function toggleProbeMode(){
   } else {
     mapEl.classList.remove('probe-active');
     btn.classList.add('off');
-    btn.textContent = '🔍 PROBE';
-    if(pBtn) { pBtn.textContent = '🔍 ACTIVATE PROBE'; pBtn.style.borderColor='#44dd88'; pBtn.style.color='#44dd88'; }
+    btn.textContent = 'PROBE';
+    if(pBtn) { pBtn.textContent = 'ACTIVATE PROBE'; }
     if(status) status.textContent = '';
   }
 }
@@ -510,6 +699,239 @@ async function runProbe(lat, lon){
     loadCard.querySelector('.probe-text').style.color = '#ff4444';
   }
   if(status) status.textContent = 'Ready — click map for another probe.';
+}
+
+// ── WINDY PANEL (iframe embed — no tile key needed) ──
+const WINDY_OVERLAYS = [
+  {id:'wind',     label:'🌬 WIND'},
+  {id:'rain',     label:'🌧 RAIN'},
+  {id:'clouds',   label:'☁ CLOUDS'},
+  {id:'temp',     label:'🌡 TEMP'},
+  {id:'waves',    label:'🌊 WAVES'},
+  {id:'pressure', label:'⬇ PRES'},
+];
+let windyOn      = false;
+let windyOverlay = 'wind';
+
+function buildWindyUrl(overlay){
+  const c = map.getCenter();
+  const z = Math.min(map.getZoom(), 11);
+  return `https://embed.windy.com/embed2.html?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&detailLat=${c.lat.toFixed(2)}&detailLon=${c.lng.toFixed(2)}&zoom=${z}&level=surface&overlay=${overlay}&menu=&message=true&marker=&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=kt&metricTemp=default&radarRange=-1`;
+}
+
+function setWindyOverlay(ov){
+  windyOverlay = ov;
+  const fr = document.getElementById('windy-frame');
+  if(fr) fr.src = buildWindyUrl(ov);
+  document.querySelectorAll('.windy-lyr-btn').forEach(b=>{
+    const on = b.dataset.ov === ov;
+    b.style.opacity     = on ? '1'      : '0.35';
+    b.style.borderColor = on ? '#44aaff': '#224466';
+    b.style.color       = on ? '#88ccff': '#446688';
+  });
+}
+
+function toggleWindy(){
+  windyOn = !windyOn;
+  const panel = document.getElementById('windy-panel');
+  const btn   = document.getElementById('mc-windy');
+  if(windyOn){
+    panel.style.display = 'flex';
+    document.getElementById('windy-frame').src = buildWindyUrl(windyOverlay);
+    // highlight active button
+    document.querySelectorAll('.windy-lyr-btn').forEach(b=>{
+      const on = b.dataset.ov === windyOverlay;
+      b.style.opacity=on?'1':'0.35'; b.style.borderColor=on?'#44aaff':'#224466'; b.style.color=on?'#88ccff':'#446688';
+    });
+    btn.classList.remove('off'); btn.textContent='🌀 WINDY ON';
+  } else {
+    panel.style.display = 'none';
+    document.getElementById('windy-frame').src = '';
+    btn.classList.add('off'); btn.textContent='🌊 WINDY';
+    // reset all overlay buttons, highlight OFF
+    document.querySelectorAll('.windy-lyr-btn2').forEach(b=>{
+      const isOff = b.dataset.ov === '';
+      b.style.opacity      = isOff ? '1'      : '0.4';
+      b.style.borderColor  = isOff ? '#44aaff': '#224466';
+      b.style.color        = isOff ? '#88ccff': '#446688';
+    });
+    document.querySelectorAll('.windy-lyr-btn').forEach(b=>{
+      b.style.opacity='0.35'; b.style.borderColor='#224466'; b.style.color='#446688';
+    });
+  }
+}
+
+// Weather popup on right-click (point forecast)
+map.on('contextmenu', async e => {
+  const lat = e.latlng.lat, lon = e.latlng.lng;
+  const popup = L.popup().setLatLng(e.latlng).setContent('<span style="color:#88ccff;font-size:11px">Fetching weather...</span>').openOn(map);
+  try {
+    const r = await fetch(`/api/weather?lat=${lat}&lon=${lon}`);
+    const d = await r.json();
+    if(d.error){ popup.setContent(`<span style="color:#ff4444">${d.error}</span>`); return; }
+    const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+    const dirLabel = dirs[Math.round(d.wind_dir/22.5)%16];
+    popup.setContent(`
+      <b style="color:#44aaff">WEATHER FORECAST</b><br>
+      <span style="color:#aaa;font-size:10px">${lat.toFixed(3)}N ${lon.toFixed(3)}E</span><br><br>
+      <b style="color:#fff">Wind:</b> ${d.wind_kt}kt ${dirLabel} (${d.wind_dir}°)<br>
+      <b style="color:#fff">Gusts:</b> ${d.gust_kt}kt<br>
+      <b style="color:#fff">Temp:</b> ${d.temp_c}°C<br>
+      <b style="color:#fff">Pressure:</b> ${d.pressure_hpa} hPa<br>
+      <b style="color:#fff">Precip:</b> ${d.precip}
+    `);
+  } catch(err){ popup.setContent(`<span style="color:#ff4444">Error: ${err}</span>`); }
+});
+
+// ── CCTV — auto-load cameras as map markers ──
+LY.cctv = L.layerGroup().addTo(map);
+LV.cctv = true;
+const cctvIcon = L.divIcon({className:'', html:'<div style="width:10px;height:10px;background:#ff88cc;border:2px solid #fff;border-radius:50%;box-shadow:0 0 6px #ff88ccaa"></div>', iconSize:[10,10], iconAnchor:[5,5]});
+let cctvMarkers   = {};   // id → marker
+let cctvFetching  = false;
+let cctvLastFetch = {lat:null, lon:null};
+
+async function fetchCctvMarkers(){
+  if(cctvFetching || !LV.cctv) return;
+  const c = map.getCenter();
+  // Skip if barely moved
+  if(cctvLastFetch.lat && Math.abs(c.lat - cctvLastFetch.lat) < 1.5 && Math.abs(c.lng - cctvLastFetch.lon) < 1.5) return;
+  cctvFetching = true;
+  cctvLastFetch = {lat: c.lat, lon: c.lng};
+  try {
+    const r = await fetch(`/api/cctv?lat=${c.lat}&lon=${c.lng}&radius=250`);
+    const d = await r.json();
+    if(d.error || !d.cams) return;
+    // Clear old markers not in new set
+    const newIds = new Set(d.cams.map(c=>c.id));
+    Object.keys(cctvMarkers).forEach(id=>{ if(!newIds.has(id)){ LY.cctv.removeLayer(cctvMarkers[id]); delete cctvMarkers[id]; }});
+    // Add new markers
+    d.cams.forEach(cam => {
+      if(!cam.lat || !cam.lon || cctvMarkers[cam.id]) return;
+      const m = L.marker([cam.lat, cam.lon], {icon: cctvIcon, zIndexOffset: 100});
+      const thumb = cam.thumb ? `<img src="${cam.thumb}" style="width:200px;height:130px;object-fit:cover;display:block;margin:6px 0">` : '';
+      m.bindPopup(`
+        <b style="color:#ff88cc">${cam.title||'Webcam'}</b><br>
+        <span style="color:#888;font-size:10px">${cam.city||''} ${cam.country||''} · ${cam.status||''}</span>
+        ${thumb}
+        <a href="${cam.player}" target="_blank" style="color:#ff88cc;font-size:11px">Open live feed ↗</a>
+      `, {maxWidth:220});
+      LY.cctv.addLayer(m);
+      cctvMarkers[cam.id] = m;
+    });
+    // Update CCTV tab count
+    const tab = document.getElementById('cctv-tab');
+    if(tab) tab.textContent = `CCTV (${Object.keys(cctvMarkers).length})`;
+  } catch(e){} finally { cctvFetching = false; }
+}
+
+// Toggle CCTV layer visibility
+function toggleCctvMode(){
+  LV.cctv = !LV.cctv;
+  const btn = document.getElementById('mc-cctv');
+  if(LV.cctv){ LY.cctv.addTo(map); btn.classList.remove('off'); fetchCctvMarkers(); }
+  else        { map.removeLayer(LY.cctv); btn.classList.add('off'); }
+}
+
+// Auto-fetch on map move (debounced)
+let cctvMoveTimer = null;
+map.on('moveend', ()=>{ clearTimeout(cctvMoveTimer); cctvMoveTimer = setTimeout(fetchCctvMarkers, 800); });
+
+// Initial load after short delay
+setTimeout(fetchCctvMarkers, 5000);
+
+// ── NDBC BUOY CAMS ──
+LY.buoy = L.layerGroup();   // off by default
+LV.buoy = false;
+function buoyMarkerIcon(level){
+  const col = level==='anomaly' ? '#ff4444' : level==='watch' ? '#ffcc00' : '#00ddff';
+  const glow = level==='anomaly' ? '#ff4444cc' : level==='watch' ? '#ffcc00aa' : '#00ddffaa';
+  return L.divIcon({className:'', iconSize:[16,16], iconAnchor:[8,8],
+    html:`<div style="width:12px;height:12px;background:${col};border:2px solid #fff;border-radius:2px;box-shadow:0 0 8px ${glow}"></div>`});
+}
+
+function buoyWaveHtml(w){
+  if(!w) return '<div style="color:#555;font-size:10px;margin-top:4px">Wave data loading...</div>';
+  const lvlCol = w.level==='anomaly'?'#ff4444':w.level==='watch'?'#ffcc00':'#44ff88';
+  const lvlTxt = w.level.toUpperCase();
+  const wvhtStr = w.wvht!=null ? `${w.wvht}m` : 'MM';
+  const dpdStr  = w.dpd !=null ? `${w.dpd}s`  : 'MM';
+  const mwdStr  = w.mwd !=null ? `${w.mwd}°`  : 'MM';
+  const wspdStr = w.wspd!=null ? `${(w.wspd*1.944).toFixed(1)}kt` : 'MM';
+  const anomalyLine = w.desc.length
+    ? `<div style="color:${lvlCol};font-size:10px;margin-top:3px">⚡ ${w.desc.join(' · ')}</div>`
+    : '';
+  return `<div style="border-top:1px solid #1a3a4a;margin-top:5px;padding-top:5px">
+    <div style="color:#44aaff;font-size:9px;letter-spacing:1px;margin-bottom:3px">WAVE DATA — NDBC REALTIME</div>
+    <div style="font-size:10px">
+      WVHT: <b>${wvhtStr}</b> &nbsp; DPD: <b>${dpdStr}</b><br>
+      MWD: <b>${mwdStr}</b> &nbsp; WIND: <b>${wspdStr}</b>
+    </div>
+    <div style="margin-top:3px;font-size:9px">Status: <span style="color:${lvlCol}">${lvlTxt}</span></div>
+    ${anomalyLine}
+    <div style="color:#333;font-size:9px;margin-top:2px">${w.ts}</div>
+  </div>`;
+}
+
+const buoyMarkers = {};
+let buoyLoaded = false;
+let buoyWaveData = {};
+
+async function loadBuoyCams(){
+  if(buoyLoaded) return;
+  buoyLoaded = true;
+  try {
+    const [camRes, waveRes] = await Promise.all([
+      fetch('/api/buoycams').then(r=>r.json()),
+      fetch('/api/buoywave').then(r=>r.json()).catch(()=>({waves:{}}))
+    ]);
+    buoyWaveData = waveRes.waves || {};
+
+    camRes.buoys.forEach(b => {
+      const w   = buoyWaveData[b.id];
+      const lvl = w ? w.level : 'normal';
+      const m   = L.marker([b.lat, b.lon], {icon: buoyMarkerIcon(lvl)});
+      m.bindPopup(`
+        <b style="color:#00ddff">NDBC ${b.id}</b><br>
+        <span style="color:#888;font-size:10px">${b.name}</span><br>
+        <img src="${b.img}" style="width:220px;margin:6px 0;display:block" onerror="this.style.display='none'">
+        ${buoyWaveHtml(w)}
+        <a href="${b.page}" target="_blank" style="color:#00ddff;font-size:11px;display:block;margin-top:6px">Full station data ↗</a>
+      `, {maxWidth:260});
+      buoyMarkers[b.id] = m;
+      LY.buoy.addLayer(m);
+    });
+
+    document.getElementById('mc-buoy').textContent = `BUOY CAMS (${camRes.buoys.length})`;
+
+  } catch(e) { console.error('Buoy cam load failed:', e); }
+}
+
+async function refreshBuoyWave(){
+  try {
+    const r = await fetch('/api/buoywave').then(rr=>rr.json());
+    buoyWaveData = r.waves || {};
+    // Update existing markers with fresh wave data + re-color icons
+    Object.entries(buoyMarkers).forEach(([id, m]) => {
+      const w   = buoyWaveData[id];
+      const lvl = w ? w.level : 'normal';
+      m.setIcon(buoyMarkerIcon(lvl));
+      if(m.isPopupOpen()) m.setPopupContent(m.getPopup().getContent()); // trigger re-render
+    });
+  } catch(e){}
+}
+
+function toggleBuoyCams(){
+  LV.buoy = !LV.buoy;
+  const btn = document.getElementById('mc-buoy');
+  if(LV.buoy){
+    loadBuoyCams();
+    LY.buoy.addTo(map);
+    btn.classList.remove('off');
+  } else {
+    map.removeLayer(LY.buoy);
+    btn.classList.add('off');
+  }
 }
 
 map.on('click', e => {
@@ -847,68 +1269,86 @@ L.rectangle([[22.5,48.0],[30.5,65.0]],{color:'rgba(0,255,136,0.06)',weight:1,fil
 // AIRCRAFT TRACKING
 // ═══════════════════════════════════════════
 const acMarkers = {};
+const acState   = {}; // cache {track,military,emergency} to skip redundant setIcon calls
 let acData = [];
 
+function acIconHtml(ac){
+  const col = ac.emrg ? '#ff0000' : ac.mil ? '#ff8c42' : '#ffcc00';
+  const rot = ac.trk||0;
+  return `<div style="color:${col};font-size:13px;transform:rotate(${rot}deg);text-shadow:0 0 5px ${col};line-height:1;cursor:pointer">&#9650;</div>`;
+}
 function acIcon(ac){
-  const col = ac.emergency ? '#ff0000' : ac.military ? '#ff8c42' : '#ffcc00';
-  const rot = ac.track||0;
-  return L.divIcon({
-    html:`<div style="color:${col};font-size:13px;transform:rotate(${rot}deg);text-shadow:0 0 5px ${col};line-height:1;cursor:pointer">&#9650;</div>`,
-    className:'',iconSize:[13,13],iconAnchor:[7,7]
-  });
+  return L.divIcon({html:acIconHtml(ac),className:'ac-marker-wrap',iconSize:[13,13],iconAnchor:[7,7]});
 }
 
 function acPopup(ac){
-  const sq = ac.squawk;
+  const sq = ac.sq||'';
   const sqLabel = sq==='7500'?' [HIJACK]' : sq==='7600'?' [RADIO FAIL]' : sq==='7700'?' [EMERGENCY]' : '';
   return `<div style="min-width:170px">
-    ${ac.emergency?`<div style="color:#ff3a3a;font-weight:bold;margin-bottom:4px">&#9888; EMERGENCY${sqLabel}</div>`:''}
-    ${ac.military?`<div class="lp-type" style="color:#ff8c42">MILITARY AIRCRAFT</div>`:''}
-    <div class="lp-name">${ac.callsign||ac.icao}</div>
+    ${ac.emrg?`<div style="color:#ff3a3a;font-weight:bold;margin-bottom:4px">&#9888; EMERGENCY${sqLabel}</div>`:''}
+    ${ac.mil?`<div class="lp-type" style="color:#ff8c42">MILITARY AIRCRAFT</div>`:''}
+    <div class="lp-name">${ac.cs||ac.icao}</div>
     <div class="lp-detail">
       ICAO: ${ac.icao}<br>
       Type: ${ac.type||'Unknown'}<br>
       Alt:  ${(ac.alt||0).toLocaleString()} ft<br>
-      GS:   ${Math.round(ac.speed||0)} kts<br>
-      Hdg:  ${Math.round(ac.track||0)}&deg;<br>
-      SQK:  ${ac.squawk||'----'}
+      GS:   ${ac.gs||0} kts<br>
+      Hdg:  ${ac.trk||0}&deg;<br>
+      SQK:  ${sq||'----'}
     </div>
   </div>`;
 }
 
+// Sync aircraft markers to current viewport — only DOM elements for visible aircraft
+function syncAcMarkers(){
+  const bounds = map.getBounds().pad(0.15);
+  const inView = new Set();
+
+  acData.forEach(ac=>{
+    if(!ac.lat||!ac.lon) return;
+    if(!bounds.contains([ac.lat,ac.lon])) return;
+    inView.add(ac.icao);
+    if(acMarkers[ac.icao]){
+      acMarkers[ac.icao].setLatLng([ac.lat,ac.lon]);
+      const prev = acState[ac.icao];
+      const rot  = ac.trk||0;
+      if(!prev || prev.rot!==rot || prev.mil!==ac.mil || prev.emrg!==ac.emrg){
+        acMarkers[ac.icao].setIcon(acIcon(ac));
+        acState[ac.icao] = {rot, mil:ac.mil, emrg:ac.emrg};
+      }
+      if(acMarkers[ac.icao].isPopupOpen()) acMarkers[ac.icao].setPopupContent(acPopup(ac));
+    } else {
+      const m = L.marker([ac.lat,ac.lon],{icon:acIcon(ac)}).bindPopup(acPopup(ac));
+      LY.ac.addLayer(m);
+      acMarkers[ac.icao]=m;
+      acState[ac.icao]={rot:ac.trk||0,mil:ac.mil,emrg:ac.emrg};
+    }
+  });
+
+  // Remove markers that scrolled out of view
+  Object.keys(acMarkers).forEach(id=>{
+    if(!inView.has(id)){ LY.ac.removeLayer(acMarkers[id]); delete acMarkers[id]; }
+  });
+
+  if(activeTab==='air') renderAirTab(acData); else tabDirty['air']=true;
+}
+
+function _boundsParams(pad){
+  const b = map.getBounds();
+  return `swlat=${b.getSouth().toFixed(3)}&swlon=${b.getWest().toFixed(3)}&nelat=${b.getNorth().toFixed(3)}&nelon=${b.getEast().toFixed(3)}&pad=${pad||0.2}`;
+}
+
 async function pollAircraft(){
   try{
-    const d = await fetch('/api/aircraft').then(r=>r.json());
+    const d = await fetch(`/api/aircraft?${_boundsParams(0.2)}`).then(r=>r.json());
     acData = d.aircraft||[];
-    const cur = new Set(acData.map(a=>a.icao));
-
-    // Remove stale
-    Object.keys(acMarkers).forEach(id=>{
-      if(!cur.has(id)){ LY.ac.removeLayer(acMarkers[id]); delete acMarkers[id]; }
-    });
-
-    let mil=0, emrg=0;
-    acData.forEach(ac=>{
-      if(!ac.lat||!ac.lon) return;
-      if(ac.military) mil++;
-      if(ac.emergency) emrg++;
-      if(acMarkers[ac.icao]){
-        acMarkers[ac.icao].setLatLng([ac.lat,ac.lon]);
-        acMarkers[ac.icao].setIcon(acIcon(ac));
-        acMarkers[ac.icao].setPopupContent(acPopup(ac));
-      } else {
-        const m = L.marker([ac.lat,ac.lon],{icon:acIcon(ac)}).bindPopup(acPopup(ac));
-        LY.ac.addLayer(m);
-        acMarkers[ac.icao]=m;
-      }
-    });
-
-    document.getElementById('s-ac').textContent  = acData.length;
-    document.getElementById('s-mil').textContent = mil;
-    document.getElementById('mil-pill').textContent = `MIL AC: ${mil}`;
+    const emrg = acData.filter(a=>a.emrg).length;
     if(emrg>0) showAlert(`&#9888; EMERGENCY SQUAWK — ${emrg} aircraft on 75xx codes`);
-
-    renderAirTab(acData);
+    // Use server-side totals for accurate global stats
+    document.getElementById('s-ac').textContent  = d.total  ?? acData.length;
+    document.getElementById('s-mil').textContent = d.total_mil ?? acData.filter(a=>a.mil).length;
+    document.getElementById('mil-pill').textContent = `MIL AC: ${d.total_mil ?? '?'}`;
+    syncAcMarkers();
   } catch(e){ console.warn('ADS-B poll:',e); }
 }
 
@@ -940,34 +1380,40 @@ function vsPopup(v){
   </div>`;
 }
 
+function syncVsMarkers(){
+  const bounds = map.getBounds().pad(0.15);
+  const inView = new Set();
+  vsData.forEach(v=>{
+    if(!v.lat||!v.lon||!bounds.contains([v.lat,v.lon])) return;
+    inView.add(v.mmsi);
+    if(vsMarkers[v.mmsi]){
+      vsMarkers[v.mmsi].setLatLng([v.lat,v.lon]);
+    } else {
+      const m = L.marker([v.lat,v.lon],{icon:vsIcon(v)}).bindPopup(vsPopup(v));
+      LY.vs.addLayer(m);
+      vsMarkers[v.mmsi]=m;
+    }
+  });
+  Object.keys(vsMarkers).forEach(id=>{
+    if(!inView.has(id)){ LY.vs.removeLayer(vsMarkers[id]); delete vsMarkers[id]; }
+  });
+  if(activeTab==='sea') renderSeaTab(vsData); else tabDirty['sea']=true;
+}
+
 async function pollVessels(){
   try{
-    const d = await fetch('/api/vessels').then(r=>r.json());
+    const d = await fetch(`/api/vessels?${_boundsParams(0.2)}`).then(r=>r.json());
     if(d.status==='no_key'){
       renderSeaNoKey();
       document.getElementById('ais-pill').textContent='AIS: OFFLINE';
       return;
     }
     vsData = d.vessels||[];
+    const total = d.total ?? vsData.length;
     document.getElementById('ais-pill').className = d.ais_active ? 'pill p-green' : 'pill p-yellow';
-    document.getElementById('ais-pill').textContent = d.ais_active ? `AIS: LIVE (${vsData.length})` : 'AIS: CONN...';
-    document.getElementById('s-vs').textContent = vsData.length;
-
-    const cur = new Set(vsData.map(v=>v.mmsi));
-    Object.keys(vsMarkers).forEach(id=>{
-      if(!cur.has(id)){ LY.vs.removeLayer(vsMarkers[id]); delete vsMarkers[id]; }
-    });
-    vsData.forEach(v=>{
-      if(!v.lat||!v.lon) return;
-      if(vsMarkers[v.mmsi]){
-        vsMarkers[v.mmsi].setLatLng([v.lat,v.lon]);
-      } else {
-        const m = L.marker([v.lat,v.lon],{icon:vsIcon(v)}).bindPopup(vsPopup(v));
-        LY.vs.addLayer(m);
-        vsMarkers[v.mmsi]=m;
-      }
-    });
-    renderSeaTab(vsData);
+    document.getElementById('ais-pill').textContent = d.ais_active ? `AIS: LIVE (${total})` : 'AIS: CONN...';
+    document.getElementById('s-vs').textContent = total;
+    syncVsMarkers();
   } catch(e){ console.warn('AIS poll:',e); }
 }
 
@@ -983,7 +1429,7 @@ async function pollFeed(){
     const hot = feedData.filter(i=>i.relevance>=3).length;
     document.getElementById('feed-pill').textContent  = `FEEDS: ${feedData.length}`;
     document.getElementById('s-hot').textContent = hot;
-    renderNewsTab(feedData);
+    if(activeTab==='news') renderNewsTab(feedData); else tabDirty['news']=true;
     renderTicker(feedData);
   } catch(e){ console.warn('Feed poll:',e); }
 }
@@ -1087,14 +1533,14 @@ function renderNewsTab(items){
 
 function renderAirTab(data){
   const p = document.getElementById('pane-air');
-  const sorted = [...data].sort((a,b)=>((b.emergency?2:0)+(b.military?1:0))-((a.emergency?2:0)+(a.military?1:0)));
+  const sorted = [...data].sort((a,b)=>((b.emrg?2:0)+(b.mil?1:0))-((a.emrg?2:0)+(a.mil?1:0)));
   p.innerHTML = sorted.slice(0,120).map(ac=>`
     <div class="row" onclick="map.setView([${ac.lat},${ac.lon}],9);Object.values(acMarkers['${ac.icao}']||{})[0]">
-      <div class="row-cs">${ac.callsign||ac.icao}</div>
+      <div class="row-cs">${ac.cs||ac.icao}</div>
       <div class="row-type">${ac.type||'?'}</div>
       <div class="row-alt">${Math.round((ac.alt||0)/100)/10}k</div>
-      ${ac.military?'<div class="row-mil">MIL</div>':''}
-      ${ac.emergency?'<div class="row-emrg">EMRG</div>':''}
+      ${ac.mil?'<div class="row-mil">MIL</div>':''}
+      ${ac.emrg?'<div class="row-emrg">EMRG</div>':''}
     </div>`).join('') || '<div style="padding:12px;color:var(--dim-text);font-size:11px">No aircraft in range</div>';
 }
 
@@ -1112,7 +1558,7 @@ function renderSeaNoKey(){
 function renderSeaTab(data){
   const p = document.getElementById('pane-sea');
   if(data.length===0 && p.querySelector('.notice')) return;
-  const sorted = [...data].sort((a,b)=>(b.military?1:0)-(a.military?1:0));
+  const sorted = [...data].sort((a,b)=>(b.military?1:0)-(a.military?1:0)); // vessels still use full field names
   p.innerHTML = sorted.slice(0,150).map(v=>`
     <div class="row" onclick="map.setView([${v.lat},${v.lon}],10)">
       <div class="row-name">${v.name||v.mmsi}</div>
@@ -1145,11 +1591,24 @@ function renderTicker(items){
 // ═══════════════════════════════════════════
 // HELPERS
 // ═══════════════════════════════════════════
+// Tab-aware rendering — skip DOM updates for off-screen tabs
+let activeTab = 'news';
+const tabDirty = {};
+
 function switchTab(name, el){
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
   document.querySelectorAll('.tabpane').forEach(p=>p.classList.remove('on'));
   el.classList.add('on');
   document.getElementById('pane-'+name).classList.add('on');
+  activeTab = name;
+  // Flush any pending renders for this tab
+  if(tabDirty[name]){
+    tabDirty[name] = false;
+    if(name==='air')    renderAirTab(acData);
+    if(name==='sea')    renderSeaTab(vsData);
+    if(name==='news')   renderNewsTab(feedData);
+    if(name==='sigact' && sigactData) renderSigactTab(sigactData);
+  }
 }
 
 function fmtTime(s){
@@ -1170,6 +1629,152 @@ function updateClock(){
   const now = new Date();
   document.getElementById('utc-clock').textContent =
     now.toISOString().replace('T',' ').substring(0,19) + ' UTC';
+}
+
+// ═══════════════════════════════════════════
+// SIGACT — STRIKE ACTIVITY COMPOSITE INDICATOR
+// ═══════════════════════════════════════════
+LY.seismic = L.layerGroup().addTo(map);   LV.seismic = true;
+LY.sigpkg  = L.layerGroup().addTo(map);   LV.sigpkg  = true;  // orbits + packages
+let sigactData = null;
+
+function updateSigactPill(d){
+  const pill = document.getElementById('threat-pill');
+  if(!pill) return;
+  pill.textContent    = `SIGACT: ${d.score} — ${d.level}`;
+  pill.style.borderColor = d.color;
+  pill.style.color       = d.color;
+  pill.style.background  = d.color + '18';
+  const bar = document.getElementById('sigact-bar');
+  if(bar){ bar.style.width = d.score + '%'; bar.style.background = d.color; }
+  // Pulse the SIGACT tab label when elevated
+  const tab = document.getElementById('sigact-tab');
+  if(tab){
+    tab.style.color = d.score >= 45 ? d.color : '';
+    tab.style.borderBottom = d.score >= 45 ? `2px solid ${d.color}` : '';
+  }
+}
+
+function updateSigactMapLayers(d){
+  LY.seismic.clearLayers();
+  LY.sigpkg.clearLayers();
+
+  // Seismic events — circles scaled to magnitude
+  (d.seismic || []).forEach(e=>{
+    const r   = Math.max(6, e.mag * 7);
+    const col = e.suspicious ? '#ff4400' : '#ffaa00';
+    L.circleMarker([e.lat, e.lon], {
+      radius: r, color: col, weight: 2, fillColor: col, fillOpacity: 0.18
+    }).bindPopup(`<div class="lp-type" style="color:${col}">SEISMIC EVENT</div>
+      <div class="lp-name">M${e.mag} — ${e.place}</div>
+      <div class="lp-detail">
+        Depth: <b>${e.depth}km</b>${e.suspicious ? ' <span style="color:#ff4400"> [SUSPICIOUS]</span>' : ''}<br>
+        Type: ${e.type}<br>
+        Zone: ${e.zone}
+      </div>`).addTo(LY.seismic);
+  });
+
+  // Orbit holding-pattern circles (military only)
+  (d.orbiting || []).filter(o=>o.mil).forEach(o=>{
+    const col = o.role==='awacs' ? '#ff44cc' : o.role==='tanker' ? '#44aaff' : '#44ff88';
+    L.circle([o.clat, o.clon], {
+      radius: Math.max(o.radius_km, 20) * 1000,
+      color: col, weight: 1, dashArray: '5,7', fillColor: col, fillOpacity: 0.04
+    }).bindPopup(`<div class="lp-type" style="color:${col}">ORBIT PATTERN — ${o.role.toUpperCase()}</div>
+      <div class="lp-name">${o.cs || o.icao} (${o.type})</div>
+      <div class="lp-detail">Orbit radius: ~${o.radius_km}km</div>`).addTo(LY.sigpkg);
+  });
+
+  // Strike packages — 150nm radius boundary
+  (d.packages || []).forEach(pkg=>{
+    const col = '#ff8800';
+    const roles = Object.entries(pkg.roles).map(([r,v])=>`${v.length} ${r}`).join(', ');
+    L.circle([pkg.clat, pkg.clon], {
+      radius: 278000,
+      color: col, weight: 2, dashArray: '10,6', fillColor: col, fillOpacity: 0.04
+    }).bindPopup(`<div class="lp-type" style="color:${col}">STRIKE PACKAGE DETECTED</div>
+      <div class="lp-name">${pkg.total} military aircraft</div>
+      <div class="lp-detail">Composition: ${roles}<br>Package score: ${pkg.score}/9</div>`).addTo(LY.sigpkg);
+  });
+}
+
+function renderSigactTab(d){
+  const el = document.getElementById('pane-sigact');
+  if(!el) return;
+  const c = d.color;
+
+  const scoreBar = `<div style="height:5px;background:#0a1818;border-radius:2px;margin:8px 0 6px">
+    <div style="height:100%;width:${d.score}%;background:${c};border-radius:2px;transition:width 1s ease"></div></div>`;
+
+  const signalHtml = (d.signals||[]).map(s=>{
+    const sc = s.level==='critical'?'#ff2200':s.level==='high'?'#ff8800':s.level==='medium'?'#ffcc00':'#44dd88';
+    return `<div class="signal-card">
+      <div class="signal-pts" style="color:${sc}">+${s.pts}</div>
+      <div style="flex:1">
+        <div class="signal-name" style="color:${sc}">${s.name}</div>
+        <div class="signal-detail">${s.detail}</div>
+      </div></div>`;
+  }).join('');
+
+  const seismicHtml = (d.seismic||[]).slice(0,6).map(e=>{
+    const ec = e.suspicious ? '#ff4400' : '#ffaa00';
+    return `<div class="seis-row">
+      <div class="seis-dot" style="background:${ec}"></div>
+      <span style="color:${ec}">M${e.mag}</span>
+      <span style="flex:1">${e.place}</span>
+      <span style="color:#446655;font-size:9px">${e.zone}</span>
+      ${e.suspicious ? '<span style="color:#ff4400;font-size:9px">[!]</span>' : ''}
+    </div>`;
+  }).join('');
+
+  const orbitHtml = (d.orbiting||[]).filter(o=>o.mil).slice(0,5).map(o=>{
+    const oc = o.role==='awacs'?'#ff44cc':o.role==='tanker'?'#44aaff':'#44ff88';
+    return `<div class="seis-row">
+      <div class="seis-dot" style="background:${oc}"></div>
+      <span style="color:${oc}">${o.cs||o.icao}</span>
+      <span style="color:#7a9a7a">(${o.type||'?'})</span>
+      <span style="flex:1;color:#446655">${o.role.toUpperCase()}</span>
+      <span style="color:#446655;font-size:9px">~${o.radius_km}km</span>
+    </div>`;
+  }).join('');
+
+  const ts = d.ts ? new Date(d.ts).toLocaleTimeString('en-GB',{hour12:false}) : '';
+
+  el.innerHTML = `
+    <div style="padding:10px 12px 8px;border-bottom:1px solid #0a1818">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px">
+        <span style="color:#446655;font-size:9px;letter-spacing:1px">STRIKE ACTIVITY COMPOSITE INDICATOR</span>
+        <span style="color:#335544;font-size:9px">${ts} UTC</span>
+      </div>
+      <div style="display:flex;align-items:baseline;gap:12px;margin-top:4px">
+        <span style="font-size:42px;font-weight:bold;color:${c};line-height:1">${d.score}</span>
+        <div>
+          <div style="font-size:16px;color:${c};letter-spacing:2px;font-weight:bold">${d.level}</div>
+          <div style="font-size:9px;color:#335544">SCORE / 100</div>
+        </div>
+      </div>
+      ${scoreBar}
+      <div style="font-size:9px;color:#446655">
+        ${d.signals&&d.signals.length ? d.signals.length+' active signal(s) contributing' : 'All quiet — no active signals'}
+      </div>
+    </div>
+    ${signalHtml ? `<div style="padding:4px 10px;font-size:9px;color:#446655;letter-spacing:1px;border-bottom:1px solid #0a1818">ACTIVE SIGNALS</div>${signalHtml}` : ''}
+    ${seismicHtml ? `<div style="padding:4px 10px;font-size:9px;color:#446655;letter-spacing:1px;border-bottom:1px solid #0a1818;margin-top:4px">SEISMIC — 24h / CONFLICT ZONES</div>${seismicHtml}` : ''}
+    ${orbitHtml ? `<div style="padding:4px 10px;font-size:9px;color:#446655;letter-spacing:1px;border-bottom:1px solid #0a1818;margin-top:4px">ORBIT PATTERNS DETECTED</div>${orbitHtml}` : ''}
+    <div style="padding:8px 10px;font-size:9px;color:#223333;line-height:1.6">
+      Signals: USGS seismic (25pt) · NASA FIRMS (23pt) · ADS-B package (15pt) ·
+      orbit detect (8pt) · RSS kinetic (12pt) · 7700 squawk (7pt) · AIS spoof (5pt) · wave (3pt)
+    </div>`;
+}
+
+async function pollSigact(){
+  try{
+    const d = await fetch('/api/sigact').then(r=>r.json());
+    sigactData = d;
+    updateSigactPill(d);
+    updateSigactMapLayers(d);
+    if(activeTab==='sigact') renderSigactTab(d); else tabDirty['sigact']=true;
+  } catch(e){ console.warn('SIGACT poll:',e); }
 }
 
 // ═══════════════════════════════════════════
@@ -1381,6 +1986,13 @@ function renderPizzaTab(d){
 updateClock();
 setInterval(updateClock, 1000);
 
+// Re-cull markers on pan/zoom — debounced so rapid panning doesn't thrash
+let _syncTimer = null;
+map.on('moveend zoomend', ()=>{
+  clearTimeout(_syncTimer);
+  _syncTimer = setTimeout(()=>{ syncAcMarkers(); syncVsMarkers(); }, 80);
+});
+
 // Boot sequence
 (async()=>{
   await loadMarkers();
@@ -1391,16 +2003,56 @@ setInterval(updateClock, 1000);
   await pollPolymarket();
   pollFIRMS();
   pollEvents();
+  // Delay non-critical background fetches
+  setTimeout(()=>fetch('/api/buoywave'), 20000);
+  // SIGACT needs aircraft + feed loaded first — delay 15s
+  setTimeout(pollSigact, 15000);
 })();
 
 // Recurring polls
-setInterval(pollAircraft,  10000);   // 10s — ADS-B
-setInterval(pollVessels,   30000);   // 30s — AIS
-setInterval(pollFeed,     120000);   // 2min — RSS
-setInterval(pollEvents,    15000);   // 15s — event log
-setInterval(pollPizza,    180000);   // 3min — pizza index
-setInterval(pollPolymarket,300000); // 5min
-setInterval(pollFIRMS,     600000); // 10min — FIRMS thermal — polymarket threats
+let _polls = [
+  setInterval(pollAircraft,   10000),   // 10s — ADS-B
+  setInterval(pollVessels,    30000),   // 30s — AIS
+  setInterval(pollFeed,      120000),   // 2min — RSS
+  setInterval(pollEvents,     15000),   // 15s — event log
+  setInterval(pollPizza,     180000),   // 3min — pizza index
+  setInterval(pollPolymarket,300000),   // 5min
+  setInterval(pollFIRMS,     600000),   // 10min — FIRMS thermal
+  setInterval(refreshBuoyWave,900000),  // 15min — NDBC wave anomaly
+  setInterval(pollSigact,     30000),   // 30s — SIGACT composite score
+];
+
+// Page Visibility API — throttle polls when browser tab is hidden
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){
+    _polls.forEach(clearInterval);
+    _polls = [
+      setInterval(pollAircraft,   60000),   // 1min when hidden
+      setInterval(pollVessels,   120000),
+      setInterval(pollFeed,      300000),
+      setInterval(pollEvents,     60000),
+      setInterval(pollPizza,     600000),
+      setInterval(pollPolymarket,600000),
+      setInterval(pollFIRMS,     600000),
+      setInterval(pollSigact,    120000),
+    ];
+  } else {
+    _polls.forEach(clearInterval);
+    // Immediate refresh on return
+    pollAircraft(); pollVessels(); pollFeed(); pollEvents(); pollSigact();
+    _polls = [
+      setInterval(pollAircraft,   10000),
+      setInterval(pollVessels,    30000),
+      setInterval(pollFeed,      120000),
+      setInterval(pollEvents,     15000),
+      setInterval(pollPizza,     180000),
+      setInterval(pollPolymarket,300000),
+      setInterval(pollFIRMS,      600000),
+      setInterval(refreshBuoyWave,900000),
+      setInterval(pollSigact,      30000),
+    ];
+  }
+});
 </script>
 </body>
 </html>

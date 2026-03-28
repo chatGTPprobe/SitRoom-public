@@ -4,10 +4,16 @@ set -e
 cd "$(dirname "$0")"
 
 # ── aisstream.io API key — free at https://aisstream.io ──
-export AISSTREAM_KEY="${AISSTREAM_KEY:-your_aisstream_key_here}"
+export AISSTREAM_KEY="${AISSTREAM_KEY:-}"
 
 # ── NASA FIRMS thermal anomaly key — free at https://firms.modaps.eosdis.nasa.gov/api/ ──
-export FIRMS_KEY="${FIRMS_KEY:-your_firms_key_here}"
+export FIRMS_KEY="${FIRMS_KEY:-}"
+
+# ── Windy API keys — free at windy.com/api ──
+export WINDY_KEY="${WINDY_KEY:-}"           # Webcams
+export WINDY_MAP_KEY="${WINDY_MAP_KEY:-}"       # Map Forecast tiles
+export WINDY_POINT_KEY="${WINDY_POINT_KEY:-}"   # Point Forecast
+export WINDY_PLUGIN_KEY="${WINDY_PLUGIN_KEY:-}" # Plugins
 
 # ── Anthropic API key — for Claude Probe (optional, requires Claude Code CLI) ──
 export ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY:-}"
