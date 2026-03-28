@@ -15,7 +15,7 @@ Real-time OSINT dashboard tracking aircraft, vessels, thermal anomalies, seismic
 - **Windy Weather** — forecast map tiles, webcams, point forecasts
 - **RSS Intelligence** — 12 feeds: CENTCOM, Pentagon, USNI, Reuters, Al Jazeera, etc.
 - **SIGACT Strike Indicator** — composite 0–100 score cross-referencing all data sources to flag potential military activity
-- **Claude Probe** — click any map location to get AI analysis of satellite imagery (optional)
+- **Sat Scan** — click any map location to get AI analysis of satellite imagery via `claude -p` (requires Claude Code CLI)
 - **NDBC Buoy Cams** — live sea state data from oceanographic buoys
 
 ---
@@ -58,7 +58,7 @@ Register at [windy.com/api](https://api.windy.com/) to get your keys.
 
 | Key | Service | Notes |
 |-----|---------|-------|
-| `ANTHROPIC_API_KEY` | Claude Probe (AI satellite analysis) | Requires [Claude Code CLI](https://claude.ai/code) installed. Without this key the PROBE button simply won't return analysis. |
+| `ANTHROPIC_API_KEY` | Sat Scan (AI satellite analysis) | **Requires [Claude Code CLI](https://claude.ai/code) installed** — Sat Scan runs `claude -p` as a subprocess. Install Claude Code first, then set this key. Without it the SAT SCAN button won't return analysis. |
 
 ### No Key Required
 

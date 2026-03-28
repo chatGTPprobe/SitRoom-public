@@ -335,7 +335,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
     <div class="mctrl" id="mc-seismic" style="border-color:#ffaa00;color:#ffaa00" onclick="toggleLayer('seismic')">&#9650; SEISMIC</div>
     <div class="mctrl" id="mc-sigpkg"  style="border-color:#ff8800;color:#ff8800" onclick="toggleLayer('sigpkg')">&#9671; SIGACT PKG</div>
     <div class="mctrl mctrl-mk" style="margin-top:6px" onclick="openMarkerModal(null)">+ ADD MARKER</div>
-    <div class="mctrl off" id="mc-probe" style="border-color:#44dd88;color:#44dd88;margin-top:4px" onclick="toggleProbeMode()">PROBE</div>
+    <div class="mctrl off" id="mc-probe" style="border-color:#44dd88;color:#44dd88;margin-top:4px" onclick="toggleProbeMode()">SAT SCAN</div>
     <div class="mctrl off" id="mc-cctv"  style="border-color:#ff88cc;color:#ff88cc;margin-top:4px" onclick="toggleCctvMode()">CCTV</div>
     <div class="mctrl off" id="mc-buoy" style="border-color:#00ddff;color:#00ddff;margin-top:4px" onclick="toggleBuoyCams()">BUOY CAMS</div>
     <div class="mctrl" style="border-color:#556677;color:#556677;margin-top:10px;font-size:9px" onclick="map.setView([26.5,56.0],6)">&#9654; GULF VIEW</div>
@@ -371,7 +371,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
     <div class="tab" onclick="switchTab('sea',this)">SEA</div>
     <div class="tab pizza-tab" onclick="switchTab('pizza',this)">PIZZA</div>
     <div class="tab" onclick="switchTab('log',this)">LOG</div>
-    <div class="tab probe-tab" id="probe-tab" onclick="switchTab('probe',this)">PROBE</div>
+    <div class="tab probe-tab" id="probe-tab" onclick="switchTab('probe',this)">SAT SCAN</div>
   </div>
   <div id="pane-news"   class="tabpane on"></div>
   <div id="pane-sigact" class="tabpane"></div>
@@ -381,11 +381,12 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--green);fo
   <div id="pane-log"   class="tabpane"></div>
   <div id="pane-probe" class="tabpane">
     <div style="padding:10px;color:var(--dim-text);font-size:11px">
-      <b style="color:var(--yellow)">CLAUDE PROBE</b><br>
-      Activate probe mode, then click any point on the map.<br>
-      Claude will fetch satellite imagery and analyse what's there.<br><br>
+      <b style="color:var(--yellow)">SAT SCAN</b><br>
+      Activate scan mode, then click any point on the map.<br>
+      Claude will fetch satellite imagery and analyse what's visible.<br>
+      <span style="color:#556677">Requires <a href="https://claude.ai/code" target="_blank" style="color:#44dd88">Claude Code CLI</a> installed and running.</span><br><br>
       <button id="probe-btn" onclick="toggleProbeMode()" style="background:#1a2a1a;border:1px solid #44dd88;color:#44dd88;padding:6px 14px;cursor:pointer;font-family:monospace;font-size:12px;width:100%">
-        ACTIVATE PROBE
+        ACTIVATE SAT SCAN
       </button>
       <div id="probe-status" style="margin-top:6px;color:#556677;font-size:10px;text-align:center"></div>
     </div>
@@ -655,15 +656,15 @@ function toggleProbeMode(){
   if(probeActive){
     mapEl.classList.add('probe-active');
     btn.classList.remove('off');
-    btn.textContent = '⊗ PROBE ACTIVE';
-    if(pBtn) { pBtn.textContent = '⊗ DEACTIVATE PROBE'; pBtn.style.borderColor='#ff4444'; pBtn.style.color='#ff4444'; }
+    btn.textContent = '⊗ SAT SCAN ACTIVE';
+    if(pBtn) { pBtn.textContent = '⊗ DEACTIVATE SAT SCAN'; pBtn.style.borderColor='#ff4444'; pBtn.style.color='#ff4444'; }
     if(status) status.textContent = 'Click any point on the map to analyse...';
     switchTab('probe', document.getElementById('probe-tab'));
   } else {
     mapEl.classList.remove('probe-active');
     btn.classList.add('off');
-    btn.textContent = 'PROBE';
-    if(pBtn) { pBtn.textContent = 'ACTIVATE PROBE'; }
+    btn.textContent = 'SAT SCAN';
+    if(pBtn) { pBtn.textContent = 'ACTIVATE SAT SCAN'; }
     if(status) status.textContent = '';
   }
 }
